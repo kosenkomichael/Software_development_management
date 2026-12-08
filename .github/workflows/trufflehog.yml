@@ -23,12 +23,20 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
 
+      - name: Configure custom detectors
+        shell: bash
+        run: |
+          git show origin/pipelines:.github/trufflehog/scripts/generate-config.sh |
+            bash -s -- trufflehog-config.yaml
+
       - name: TruffleHog
         uses: trufflesecurity/trufflehog@v3.99.6
         with:
           path: ./
           version: "3.99.6"
-          extra_args: --results=verified,unknown,unverified
+          extra_args: >-
+            --results=verified,unknown,unverified
+            --config=trufflehog-config.yaml
 
   notify-secret:
     name: Telegram notification
