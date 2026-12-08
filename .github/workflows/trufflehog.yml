@@ -1,10 +1,22 @@
 name: TruffleHog
 
 on:
-  workflow_call:
+  pull_request_target:
+    branches:
+      - main
+    types:
+      - opened
+      - synchronize
+      - reopened
+      - ready_for_review
+      - edited
 
 permissions:
   contents: read
+
+concurrency:
+  group: trufflehog-pr-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
 
 jobs:
   secret-scan:
@@ -27,3 +39,22 @@ jobs:
           head: ${{ github.event.pull_request.head.sha }}
           version: "3.99.6"
           extra_args: --results=verified,unknown
+
+  report-status:
+    name: Report scan status
+    needs: secret-scan
+    if: ${{ always() }}
+    runs-on: ubuntu-latest
+
+    permissions:
+      statuses: write
+
+    steps:
+      - name: Publish status
+        uses: myrotvorets/set-commit-status-action@v2.0.1
+        with:
+          token: ${{ github.token }}
+          sha: ${{ github.event.pull_request.head.sha }}
+          status: ${{ needs.secret-scan.result == 'success' && 'success' || 'failure' }}
+          context: TruffleHog / Required
+          description: "Secret scan: ${{ needs.secret-scan.result }}"
