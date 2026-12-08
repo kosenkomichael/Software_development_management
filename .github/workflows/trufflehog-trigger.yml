@@ -1,0 +1,17 @@
+name: TruffleHog Scan
+
+on:
+  push:
+    branches:
+      - '**'
+
+permissions:
+  contents: read
+
+jobs:
+  security:
+    if: ${{ !github.event.deleted }}
+    uses: kosenkomichael/Software_development_management/.github/workflows/trufflehog.yml@pipelines
+    secrets:
+      TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+      TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
