@@ -148,6 +148,17 @@ services:
       - prometheus
     restart: unless-stopped
 
+  vector:
+    image: timberio/vector:0.63.0-debian
+    container_name: lectureai-vector
+    user: "0:0"
+    restart: unless-stopped
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+      - ./logging/vector.yaml:/etc/vector/vector.yaml:ro
+      - /var/log/lectureai:/logs/lectureai
+    command: ["--config", "/etc/vector/vector.yaml"]
+
 volumes:
   postgres_data:
   redis_data:
