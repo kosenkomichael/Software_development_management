@@ -46,6 +46,14 @@
         password: "{{ lookup('env', 'GHCR_TOKEN') }}"
       no_log: true
 
+    - name: Create logs directory
+      ansible.builtin.file:
+        path: /var/log/lectureai
+        state: directory
+        owner: root
+        group: root
+        mode: "0700"
+
     - name: Compose up
       community.docker.docker_compose_v2:
         project_src: "{{ app_dir }}"
