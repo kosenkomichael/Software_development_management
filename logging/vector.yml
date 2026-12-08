@@ -1,0 +1,14 @@
+sources:
+  docker_logs:
+    type: docker_logs
+    exclude_containers:
+      - lectureai-vector
+
+sinks:
+  local_logs:
+    type: file
+    inputs:
+      - docker_logs
+    path: "/logs/lectureai/{{ container_name }}/%Y-%m-%d.log"
+    encoding:
+      codec: json
