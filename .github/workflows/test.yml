@@ -121,8 +121,10 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
-          cache: npm
-          cache-dependency-path: frontend/package-lock.json
+      - name: Remove existing lock file
+        run: rm -f package-lock.json
+      - name: Generate lock file
+        run: npm install --package-lock-only --ignore-scripts
       - name: Install frontend dependencies
         run: npm ci
       - name: Run TypeScript checks

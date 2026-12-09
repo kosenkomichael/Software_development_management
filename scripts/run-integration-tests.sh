@@ -18,4 +18,9 @@ trap 'exit 143' TERM
 npx --yes wait-on@8.0.3 --timeout 120000 \
   http-get://127.0.0.1:8000/health
 
-poetry run python -m unittest discover -s tests/integration -v
+for test_file in tests/integration/test_*.py; do
+  poetry run python -m unittest discover \
+    -s tests/integration \
+    -p "$(basename "$test_file")" \
+    -v
+done
