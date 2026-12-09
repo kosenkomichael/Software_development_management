@@ -1,6 +1,12 @@
+data_dir: /var/lib/vector
+
 sources:
+  internal_metrics:
+    type: internal_metrics
   docker_logs:
     type: docker_logs
+    include_labels:
+      - com.docker.compose.project=lectureai
     exclude_containers:
       - lectureai-vector
 
@@ -12,3 +18,27 @@ sinks:
     path: "/logs/lectureai/{{ container_name }}/%Y-%m-%d.log"
     encoding:
       codec: json
+
+  loki:
+    type: loki
+    inputs:
+      - docker_logs
+    endpoint: http://loki:3100
+    labels:
+      container: "{{ container_name }}"
+      stream: "{{ stream }}"
+      project: lectureai
+    encoding:
+      codec: json
+    buffer:
+      type: disk
+      max_size: 268435488
+      when_full: block
+    healthcheck:
+      enabled: true
+
+  prometheus_metrics:
+    type: prometheus_exporter
+    inputs:
+      - internal_metrics
+    address: "0.0.0.0:9598"

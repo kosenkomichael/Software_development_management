@@ -35,3 +35,13 @@ scrape_configs:
     static_configs:
       - targets:
           - minio:9000
+
+  - job_name: vector
+    static_configs:
+      - targets:
+          - vector:9598
+
+  - job_name: loki
+    static_configs:
+      - targets:
+          - loki:3100
