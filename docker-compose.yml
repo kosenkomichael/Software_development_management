@@ -131,6 +131,14 @@ services:
       - minio
     restart: unless-stopped
 
+  loki:
+    image: grafana/loki:3.5.0
+    command: ["-config.file=/etc/loki/loki.yml"]
+    volumes:
+      - ./monitoring/loki/loki.yml:/etc/loki/loki.yml:ro
+      - loki_data:/loki
+    restart: unless-stopped
+
   grafana:
     image: grafana/grafana:12.1.0
     profiles: ["monitoring"]
@@ -146,17 +154,21 @@ services:
       - ./monitoring/grafana/dashboards:/var/lib/grafana/dashboards:ro
     depends_on:
       - prometheus
+      - loki
     restart: unless-stopped
 
   vector:
     image: timberio/vector:0.63.0-debian
     container_name: lectureai-vector
     user: "0:0"
+    depends_on:
+      - loki
     restart: unless-stopped
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock:ro
       - ./logging/vector.yml:/etc/vector/vector.yaml:ro
       - /var/log/lectureai:/logs/lectureai
+      - vector_data:/var/lib/vector
     command: ["--config", "/etc/vector/vector.yaml"]
 
 volumes:
@@ -165,3 +177,5 @@ volumes:
   minio_data:
   prometheus_data:
   grafana_data:
+  loki_data:
+  vector_data:
