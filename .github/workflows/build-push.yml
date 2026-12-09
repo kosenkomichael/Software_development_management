@@ -9,6 +9,9 @@ on:
         default: "main"
         type: string
 
+permissions:
+  contents: read
+
 env:
   REGISTRY: ghcr.io
 
@@ -23,7 +26,15 @@ jobs:
       TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
       TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
 
+  tests:
+    permissions:
+      contents: read
+    uses: ./.github/workflows/test.yml
+    with:
+      app_ref: ${{ inputs.app_ref }}
+
   build-and-push:
+    needs: tests
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -33,7 +44,8 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v4
         with:
-          ref: ${{ inputs.app_ref }}
+          ref: ${{ needs.tests.outputs.app_sha }}
+          persist-credentials: false
 
       - name: Set lowercase image name
         run: echo "IMAGE_NAME=$(echo ${{ github.repository }} | tr '[:upper:]' '[:lower:]')" >> $GITHUB_ENV
@@ -84,6 +96,7 @@ jobs:
 
   notify-completion:
     needs:
+      - tests
       - build-and-push
 
     if: always()
@@ -93,13 +106,13 @@ jobs:
     with:
       template: >-
         ${{ needs.build-and-push.result == 'success' && 'build-success.txt' ||
-            needs.build-and-push.result == 'cancelled' && 'build-cancelled.txt' ||
+            (needs.tests.result == 'cancelled' || needs.build-and-push.result == 'cancelled') && 'build-cancelled.txt' ||
             'build-failure.txt' }}
 
       workflow_name: Build and Push
       app_ref: ${{ inputs.app_ref }}
       image_tag: ${{ needs.build-and-push.outputs.image_tag }}
-      app_sha: ${{ needs.build-and-push.outputs.app_sha }}
+      app_sha: ${{ needs.build-and-push.outputs.app_sha || needs.tests.outputs.app_sha }}
 
     secrets:
       TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
