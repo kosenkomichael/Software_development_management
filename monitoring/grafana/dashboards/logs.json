@@ -89,7 +89,7 @@
       },
       "targets": [
         {
-          "expr": "sum(count_over_time({project=\"lectureai\", container=~\"${container:regex}\", stream=~\"${stream:regex}\"} |~ \"(?i)error|exception|fatal\" [$__range])) or vector(0)",
+          "expr": "sum(count_over_time({project=\"lectureai\", container=~\"$container\", stream=~\"$stream\"} | json | line_format \"{{.message}}\" |~ \"(?i)(level[=: ]+\\\"?(error|fatal|critical)|\\\\b(ERROR|FATAL|CRITICAL)\\\\b\\\\s*[:\\\\[]|\\\\[ERR\\\\])\" [$__range])) or vector(0)",
           "queryType": "instant",
           "refId": "A"
         }
@@ -111,7 +111,7 @@
       },
       "targets": [
         {
-          "expr": "sum(count_over_time({project=\"lectureai\", container=~\"${container:regex}\", stream=~\"${stream:regex}\"} |~ \"(?i)warn\" [$__range])) or vector(0)",
+          "expr": "sum(count_over_time({project=\"lectureai\", container=~\"$container\", stream=~\"$stream\"} | json | line_format \"{{.message}}\" |~ \"(?i)(level[=: ]+\\\"?(warn|warning)|\\\\b(WARN|WARNING)\\\\b\\\\s*[:\\\\[]|\\\\[WRN\\\\])\" [$__range])) or vector(0)",
           "queryType": "instant",
           "refId": "A"
         }
