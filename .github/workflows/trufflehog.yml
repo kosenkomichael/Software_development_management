@@ -31,7 +31,11 @@ jobs:
 
       - name: TruffleHog
         shell: bash
-        run: bash scripts/run-trufflehog.sh
+        run: |
+          git show origin/pipelines:scripts/run-trufflehog.sh \
+            > "$RUNNER_TEMP/run-trufflehog.sh"
+      
+          bash "$RUNNER_TEMP/run-trufflehog.sh"
 
   notify-secret:
     name: Telegram notification
