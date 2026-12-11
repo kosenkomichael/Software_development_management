@@ -83,6 +83,17 @@ services:
         condition: service_healthy
     restart: unless-stopped
 
+  bot:
+    build: .
+    command: python -m app.bot
+    profiles: ["bot"]
+    environment:
+      TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN:-}
+      BOT_API_URL: http://api:8000/api/v1
+    depends_on:
+      - api
+    restart: unless-stopped
+
   frontend:
     build: ./frontend
     ports:
