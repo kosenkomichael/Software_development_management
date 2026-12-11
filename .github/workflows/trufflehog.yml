@@ -30,13 +30,8 @@ jobs:
             bash -s -- trufflehog-config.yaml
 
       - name: TruffleHog
-        uses: trufflesecurity/trufflehog@v3.99.6
-        with:
-          path: ./
-          version: "3.99.6"
-          extra_args: >-
-            --results=verified,unknown,unverified
-            --config=trufflehog-config.yaml
+        shell: bash
+        run: bash scripts/run-trufflehog.sh
 
   notify-secret:
     name: Telegram notification
