@@ -193,7 +193,3 @@ volumes:
   grafana_data:
   loki_data:
   vector_data:
-
-networks:
-  default:
-    enable_ipv6: false
