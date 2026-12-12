@@ -11,14 +11,6 @@ services:
   frontend:
     image: ghcr.io/kosenkomichael/software_development_management/frontend:${IMAGE_TAG:-latest}
 
-  bot:
-    image: ghcr.io/kosenkomichael/software_development_management/api:${IMAGE_TAG:-latest}
-    dns:
-      - 10.10.0.1
-    sysctls:
-      - net.ipv6.conf.all.disable_ipv6=1
-      - net.ipv6.conf.default.disable_ipv6=1
-
 networks:
   default:
     driver_opts:
