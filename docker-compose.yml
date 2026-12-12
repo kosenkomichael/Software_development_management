@@ -85,6 +85,8 @@ services:
 
   bot:
     build: .
+    sysctls:
+      - net.ipv6.conf.all.disable_ipv6=1  
     command: python -m app.bot
     profiles: ["bot"]
     environment:
@@ -191,3 +193,7 @@ volumes:
   grafana_data:
   loki_data:
   vector_data:
+
+networks:
+  default:
+    enable_ipv6: false
