@@ -12,11 +12,13 @@ from aiogram.types import Message, ReplyKeyboardMarkup, KeyboardButton, Buffered
 from aiogram.exceptions import TelegramAPIError
 
 from .api_client import Api, ApiError
+from .notifications import Notifications
 
 router = Router()
 router.message.filter(F.chat.type == 'private')
 api = Api(os.getenv('BOT_API_URL', 'http://api:8000/api/v1'))
 states = {}
+notifications = Notifications()
 locks = defaultdict(asyncio.Lock)
 login_times = {}
 MENU = ['Мои материалы', 'Загрузить материал', 'Библиотека', 'Тренировки', 'Профиль', 'Группы доступа', 'Выйти']
@@ -117,6 +119,7 @@ async def handle(m, uid):
         await menu(m,uid); return
     if text == 'Выйти' and kind != 'password':
         await cancel(uid)
+        notifications.clear(uid)
         token = api.tokens.pop(uid,None)
         if token:
             await call(uid,'POST','auth/logout',auth=False,json={'refresh_token':token['refresh_token']})
@@ -149,13 +152,17 @@ async def handle(m, uid):
         elif text=='Группы доступа':
             groups=await call(uid,'GET','sharing-groups'); await say(m,'\n'.join(g['name']+': '+', '.join(g['emails']) for g in groups) or 'Нет групп',['Меню'])
         return
-    if kind=='upload' and m.document:
+    if m.document:
         d=m.document; name=PurePath(d.file_name or '').name; mime=MIME.get(PurePath(name).suffix.lower())
         if not mime or not d.file_size or d.file_size>20*1024*1024:
             await say(m,'Неподдерживаемый формат или размер.'); return
         buf=BytesIO(); await m.bot.download(d,destination=buf)
         item=await call(uid,'POST','materials/upload',files={'file':(name,buf.getvalue(),mime)})
-        await detail(m,uid,item,'material'); return
+        notifications.add(uid, m.chat.id, 'materials/'+item['id'], 'notes', item.get('original_filename') or name)
+        await cancel(uid)
+        await detail(m,uid,item,'material')
+        await say(m,'Сообщу, когда конспект будет готов.')
+        return
     if kind=='list':
         if text=='Следующая' and s['page']*8<s['total']: await listing(m,uid,s['path'],s['target'],s['page']+1); return
         if text=='Предыдущая' and s['page']>1: await listing(m,uid,s['path'],s['target'],s['page']-1); return
@@ -180,7 +187,7 @@ async def handle(m, uid):
         if kind=='rename' and text:
             item=await call(uid,'PATCH',s['path'],json={'original_filename':text}); await detail(m,uid,item,'material'); return
         if kind=='delete' and text=='Подтвердить удаление':
-            await call(uid,'DELETE',s['path']); await menu(m,uid); return
+            await call(uid,'DELETE',s['path']); notifications.remove_material(uid,s['path']); await menu(m,uid); return
     if kind in ('material','public','training'):
         path=s['path']
         if text=='Конспект':
@@ -202,7 +209,11 @@ async def handle(m, uid):
             await m.answer_document(BufferedInputFile(r.content,filename=name)); return
         if kind=='material':
             if text in ('Создать тест','Обновить конспект'):
-                await call(uid,'POST',path+('/quiz/generate' if text=='Создать тест' else '/notes/regenerate')); await say(m,'Запрос принят. Проверяйте статус.'); return
+                target = 'quiz' if text=='Создать тест' else 'notes'
+                previous = await call(uid,'GET',path+'/'+target+'/status')
+                await call(uid,'POST',path+('/quiz/generate' if target=='quiz' else '/notes/regenerate'))
+                notifications.add(uid,m.chat.id,path,target,s['item'].get('original_filename') or s['item'].get('title') or path,previous.get('quiz_id' if target=='quiz' else 'note_id'))
+                await say(m,'Запрос принят. Сообщу, когда результат будет готов.'); return
             if text=='Статус':
                 data=await call(uid,'GET',path); await say(m,'Материал: '+data['status']);
                 try: await say(m,'Тест: '+(await call(uid,'GET',path+'/quiz/status'))['status'])
@@ -227,6 +238,7 @@ async def dispatch(m: Message):
             if e.status==401:
                 if uid in api.tokens: api.tokens.pop(uid,None)
                 states.pop(uid,None)
+                notifications.clear(uid)
                 await say(m,'Вход не выполнен или сессия истекла.',['Войти'])
             else: await say(m,f'Операция не выполнена (HTTP {e.status}). Проверьте состояние в меню.')
         except (httpx.HTTPError, TelegramAPIError):
@@ -239,11 +251,12 @@ async def dispatch(m: Message):
 async def main():
     logging.basicConfig(level=logging.WARNING)
     bot=Bot(os.environ['TELEGRAM_BOT_TOKEN']); dp=Dispatcher(); dp.include_router(router)
-    task=asyncio.create_task(heartbeat())
+    tasks=[asyncio.create_task(heartbeat()), asyncio.create_task(notifications.run(api,bot,locks))]
     try:
         await dp.start_polling(bot,allowed_updates=['message'])
     finally:
-        task.cancel(); await asyncio.gather(task,return_exceptions=True); await api.client.aclose(); await bot.session.close()
+        for task in tasks: task.cancel()
+        await asyncio.gather(*tasks,return_exceptions=True); await api.client.aclose(); await bot.session.close()
 
 
 if __name__=='__main__': asyncio.run(main())
