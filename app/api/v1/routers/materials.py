@@ -11,7 +11,7 @@ from minio.error import S3Error
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.dependencies import CurrentUser, MaterialReader
+from app.core.dependencies import CurrentUser, MaterialUser
 from app.core.jwt import create_download_token, decode_download_token
 from app.db.session import get_session
 from app.models.material import Material, MaterialStatus
@@ -69,7 +69,7 @@ def _parse_uuid(value: str) -> uuid.UUID:
 @router.post("/upload", response_model=MaterialResponse, status_code=201)
 async def upload_material(
     file: UploadFile,
-    current_user: CurrentUser,
+    current_user: MaterialUser,
     session: Annotated[AsyncSession, Depends(get_session)],
 ) -> MaterialResponse:
     if not StorageService.allowed_content_type(file.content_type or ""):
@@ -114,7 +114,7 @@ async def upload_material(
 
 @router.get("/", response_model=MaterialListResponse)
 async def list_materials(
-    current_user: MaterialReader,
+    current_user: MaterialUser,
     session: Annotated[AsyncSession, Depends(get_session)],
     page: Annotated[int, Query(ge=1)] = 1,
     page_size: Annotated[int, Query(ge=1, le=100)] = 20,
@@ -211,7 +211,7 @@ async def download_material(
 @router.get("/{material_id}/notes/status", response_model=NoteStatusResponse)
 async def notes_status(
     material_id: str,
-    current_user: CurrentUser,
+    current_user: MaterialUser,
     session: Annotated[AsyncSession, Depends(get_session)],
 ) -> NoteStatusResponse:
     mid = _parse_uuid(material_id)
@@ -286,7 +286,7 @@ async def regenerate_notes(
 @router.post("/{material_id}/quiz/generate", response_model=QuizStatusResponse, status_code=202)
 async def generate_quiz(
     material_id: str,
-    current_user: CurrentUser,
+    current_user: MaterialUser,
     session: Annotated[AsyncSession, Depends(get_session)],
 ) -> QuizStatusResponse:
     mid = _parse_uuid(material_id)
@@ -308,7 +308,7 @@ async def generate_quiz(
 @router.get("/{material_id}/quiz/status", response_model=QuizStatusResponse)
 async def quiz_status(
     material_id: str,
-    current_user: CurrentUser,
+    current_user: MaterialUser,
     session: Annotated[AsyncSession, Depends(get_session)],
 ) -> QuizStatusResponse:
     mid = _parse_uuid(material_id)
@@ -328,7 +328,7 @@ async def quiz_status(
 @router.get("/{material_id}/quiz", response_model=QuizResponse)
 async def get_quiz(
     material_id: str,
-    current_user: CurrentUser,
+    current_user: MaterialUser,
     session: Annotated[AsyncSession, Depends(get_session)],
     response: Response,
 ) -> QuizResponse:
@@ -372,7 +372,7 @@ async def get_quiz(
 async def submit_quiz(
     material_id: str,
     body: SubmitRequest,
-    current_user: CurrentUser,
+    current_user: MaterialUser,
     session: Annotated[AsyncSession, Depends(get_session)],
 ) -> SubmitResponse:
     mid = _parse_uuid(material_id)

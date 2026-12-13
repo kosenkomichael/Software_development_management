@@ -45,7 +45,7 @@ def require_telegram_bot(
         raise HTTPException(status_code=401, detail="Invalid bot credentials")
 
 
-async def get_material_reader(
+async def get_material_user(
     credentials: Annotated[HTTPAuthorizationCredentials | None, Depends(optional_bearer)],
     session: Annotated[AsyncSession, Depends(get_session)],
     x_telegram_user_id: Annotated[int | None, Header(gt=0, lt=2**52)] = None,
@@ -65,4 +65,4 @@ async def get_material_reader(
     return user
 
 
-MaterialReader = Annotated[User, Depends(get_material_reader)]
+MaterialUser = Annotated[User, Depends(get_material_user)]

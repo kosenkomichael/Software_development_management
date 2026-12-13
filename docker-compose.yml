@@ -88,9 +88,10 @@ services:
     profiles: ["telegram"]
     command: python -m app.bot
     env_file:
-      - .env
       - path: .env.telegram
         required: false
+    environment:
+      TELEGRAM_BACKEND_SECRET: ${TELEGRAM_BACKEND_SECRET:-}
     depends_on:
       - api
     restart: unless-stopped

@@ -4,14 +4,22 @@ import os
 
 import httpx
 from aiogram import Bot, Dispatcher, F, Router
+from aiogram.exceptions import TelegramAPIError
 from aiogram.filters import Command, CommandObject, CommandStart
-from aiogram.types import CallbackQuery, InlineKeyboardButton, InlineKeyboardMarkup, Message
+from aiogram.types import BotCommand, CallbackQuery, InlineKeyboardButton, InlineKeyboardMarkup, Message
+
+from .learning import LearningState, button, router as learning_router
 
 router = Router()
 router.message.filter(F.chat.type == "private")
 router.callback_query.filter(F.message.chat.type == "private")
 _PAGE_SIZE = 8
 _MATERIALS_BUTTON = "Мои материалы"
+_COMMANDS = [
+    BotCommand(command="start", description="Начать работу с ботом"),
+    BotCommand(command="materials", description="Мои материалы"),
+    BotCommand(command="upload", description="Загрузить материал"),
+]
 _STATUS_LABELS = {
     "uploaded": "в очереди",
     "processing": "обрабатывается",
@@ -44,12 +52,15 @@ async def show_materials(
         lines.append(f"• {item['original_filename'][:200]} — {status}")
     if not data["items"]:
         lines.append("На этой странице пока нет материалов.")
+    rows = [[button(item["original_filename"][:60], f"material:{item['id']}")] for item in data["items"]]
     buttons = []
     if page > 1:
         buttons.append(InlineKeyboardButton(text="Назад", callback_data=f"materials:{page - 1}"))
     if page * _PAGE_SIZE < data["total"]:
         buttons.append(InlineKeyboardButton(text="Далее", callback_data=f"materials:{page + 1}"))
-    keyboard = InlineKeyboardMarkup(inline_keyboard=[buttons]) if buttons else None
+    if buttons:
+        rows.append(buttons)
+    keyboard = InlineKeyboardMarkup(inline_keyboard=rows) if rows else None
     await message.answer("\n".join(lines), reply_markup=keyboard)
 
 
@@ -59,7 +70,8 @@ async def start(message: Message, command: CommandObject, api: httpx.AsyncClient
         return
     if not command.args:
         await message.answer(
-            "Откройте настройки профиля на сайте, чтобы подключить Telegram.",
+            "Подключите Telegram в профиле на сайте. После привязки можно отправить "
+            "PDF, DOCX или PPTX до 20 МБ или открыть личные материалы.",
             reply_markup=InlineKeyboardMarkup(inline_keyboard=[[
                 InlineKeyboardButton(text=_MATERIALS_BUTTON, callback_data="materials:1"),
             ]]),
@@ -106,6 +118,8 @@ async def main() -> None:
     logging.getLogger("httpx").setLevel(logging.WARNING)
     dispatcher = Dispatcher()
     dispatcher.include_router(router)
+    dispatcher.include_router(learning_router)
+    learning = LearningState()
     base_url = os.getenv("BOT_API_URL", "http://api:8000/api/v1/")
     async with (
         Bot(os.environ["TELEGRAM_BOT_TOKEN"]).context() as bot,
@@ -116,10 +130,17 @@ async def main() -> None:
             trust_env=False,
         ) as api,
     ):
-        await dispatcher.start_polling(
-            bot, api=api, allowed_updates=dispatcher.resolve_used_update_types(),
-            close_bot_session=False,
-        )
+        try:
+            try:
+                await bot.set_my_commands(_COMMANDS, request_timeout=10)
+            except TelegramAPIError:
+                logging.warning("Не удалось обновить меню команд Telegram.")
+            await dispatcher.start_polling(
+                bot, api=api, learning=learning, allowed_updates=dispatcher.resolve_used_update_types(),
+                close_bot_session=False,
+            )
+        finally:
+            await learning.close()
 
 
 if __name__ == "__main__":
