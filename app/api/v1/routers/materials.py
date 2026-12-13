@@ -34,6 +34,7 @@ from app.schemas.quiz import (
     SubmitRequest,
     SubmitResponse,
 )
+from app.services.note_pdf import note_pdf_response
 from app.services.quiz_grading import grade_quiz
 from app.services.storage_service import StorageService
 
@@ -230,7 +231,7 @@ async def notes_status(
 @router.get("/{material_id}/notes", response_model=NoteResponse)
 async def get_notes(
     material_id: str,
-    current_user: CurrentUser,
+    current_user: MaterialUser,
     session: Annotated[AsyncSession, Depends(get_session)],
 ) -> NoteResponse:
     mid = _parse_uuid(material_id)
@@ -250,6 +251,22 @@ async def get_notes(
         generation_time_ms=note.generation_time_ms,
         created_at=note.created_at,
     )
+
+
+@router.get("/{material_id}/notes/pdf", response_class=Response)
+async def download_notes_pdf(
+    material_id: str,
+    current_user: MaterialUser,
+    session: Annotated[AsyncSession, Depends(get_session)],
+) -> Response:
+    mid = _parse_uuid(material_id)
+    material = await MaterialRepository(session).get_by_id(mid)
+    if material is None or material.user_id != current_user.id:
+        raise HTTPException(status_code=404, detail="Material not found")
+    note = await NoteRepository(session).get_by_material(mid)
+    if note is None:
+        raise HTTPException(status_code=404, detail="Notes not ready yet")
+    return await note_pdf_response(material, note, session, _storage)
 
 
 @router.post("/{material_id}/notes/regenerate", response_model=NoteStatusResponse, status_code=202)
@@ -487,7 +504,7 @@ async def get_quiz_attempt(
 async def get_material_image(
     material_id: str,
     order: int,
-    current_user: CurrentUser,
+    current_user: MaterialUser,
     session: Annotated[AsyncSession, Depends(get_session)],
 ) -> Response:
     mid = _parse_uuid(material_id)

@@ -9,6 +9,7 @@ from aiogram.filters import Command, CommandObject, CommandStart
 from aiogram.types import BotCommand, CallbackQuery, InlineKeyboardButton, InlineKeyboardMarkup, Message
 
 from .learning import LearningState, button, router as learning_router
+from .notes import router as notes_router
 
 router = Router()
 router.message.filter(F.chat.type == "private")
@@ -119,6 +120,7 @@ async def main() -> None:
     dispatcher = Dispatcher()
     dispatcher.include_router(router)
     dispatcher.include_router(learning_router)
+    dispatcher.include_router(notes_router)
     learning = LearningState()
     base_url = os.getenv("BOT_API_URL", "http://api:8000/api/v1/")
     async with (

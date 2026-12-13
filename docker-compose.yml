@@ -56,7 +56,9 @@ services:
     restart: unless-stopped
 
   api:
-    build: .
+    build:
+      context: .
+      target: pdf-api
     command: uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload
     ports:
       - "8000:8000"
@@ -73,7 +75,9 @@ services:
     restart: unless-stopped
 
   worker:
-    build: .
+    build:
+      context: .
+      target: runtime
     command: celery -A app.workers.celery_app worker --loglevel=info
     env_file: .env
     depends_on:

@@ -10,6 +10,7 @@ export function createPublicMaterialApi(request: AuthorizedRequest) {
     get: (id: string, signal?: AbortSignal, share?: string) => request<PublicMaterialDetail>(`/public-materials/${encodeURIComponent(id)}`, { signal, headers: share ? { 'X-Material-Share': share } : undefined }),
     image: (id: string, order: number, signal?: AbortSignal) => request<Blob>(`/public-materials/${encodeURIComponent(id)}/images/${order}`, { signal, responseType: 'blob' }),
     download: (id: string, signal?: AbortSignal) => request<Blob>(`/public-materials/${encodeURIComponent(id)}/download`, { signal, responseType: 'blob' }),
+    notesPdf: (id: string, signal?: AbortSignal) => request<Blob>(`/public-materials/${encodeURIComponent(id)}/notes/pdf`, { signal, responseType: 'blob' }),
     import: (id: string, signal?: AbortSignal) => request<{ material_id: string; imported: boolean }>(`/public-materials/${encodeURIComponent(id)}/import`, { method: 'POST', signal }),
     groups: (signal?: AbortSignal) => request<SharingGroup[]>('/sharing-groups', { signal }),
     saveGroup: (value: { name: string; emails: string[] }, id?: string) => request<SharingGroup>(`/sharing-groups${id ? `/${encodeURIComponent(id)}` : ''}`, { method: id ? 'PUT' : 'POST', body: JSON.stringify(value) }),

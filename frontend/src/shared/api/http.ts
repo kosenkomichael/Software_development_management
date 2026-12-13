@@ -46,6 +46,8 @@ export async function apiRequest<T>(path: string, options: ApiRequestOptions = {
       'Account is disabled': 'Аккаунт отключён.',
       'Material not found': 'Материал не найден или недоступен.',
       'Notes not ready yet': 'Конспект ещё не готов. Обновите статус немного позже.',
+      'PDF export is busy': 'Экспорт PDF занят. Попробуйте через несколько секунд.',
+      'PDF export is unavailable': 'Не удалось подготовить PDF. Попробуйте позже.',
       'Attempt not found': 'Попытка не найдена или недоступна.',
       'Answer every question exactly once': 'Ответьте на каждый вопрос один раз.',
       'Invalid answer selection': 'Проверьте выбранные варианты ответа.',

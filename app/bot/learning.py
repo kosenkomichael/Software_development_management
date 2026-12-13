@@ -242,6 +242,8 @@ async def material_status(query: CallbackQuery, api: httpx.AsyncClient) -> None:
         status = notes.json()["status"]
         rows = [[button("Обновить статус", f"material:{material_id}")]]
         if status == "done":
+            rows.insert(0, [button("Читать конспект", f"notes:{material_id}:0")])
+            rows.insert(1, [button("Скачать PDF", f"pdf:{material_id}")])
             quiz = await _request(api, query.from_user.id, "GET", f"materials/{material_id}/quiz/status")
             current = quiz.json()
             if current["status"] == "done":

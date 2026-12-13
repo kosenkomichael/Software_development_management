@@ -27,6 +27,8 @@ export function createMaterialApi(request: AuthorizedRequest) {
       return request<Material>('/materials/upload', { method: 'POST', body, signal })
     },
     notes: (id: string, signal?: AbortSignal) => request<Note>(`${path(id)}/notes`, { signal }),
+    notesPdf: (id: string, signal?: AbortSignal) =>
+      request<Blob>(`${path(id)}/notes/pdf`, { signal, responseType: 'blob' }),
     notesStatus: (id: string, signal?: AbortSignal) =>
       request<NoteStatus>(`${path(id)}/notes/status`, { signal }),
     image: (id: string, order: number, signal?: AbortSignal) =>
