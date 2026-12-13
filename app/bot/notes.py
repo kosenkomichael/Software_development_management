@@ -23,6 +23,7 @@ _NOTE_IMAGE = re.compile(rf"^/api/v1/materials/{_MATERIAL_ID}/images/(\d{{1,9}})
 _MEDIA_TAG = re.compile(r'<img src="tg://photo\?id=figure-(\d+)">')
 _PAGE_SIZE = 9000
 _PHOTOS_PER_PAGE = 6
+_CONTENTS_PAGE_SIZE = 10
 _TELEGRAM_PDF_LIMIT = 50 * 1024 * 1024
 
 
@@ -52,6 +53,7 @@ def _parser() -> MarkdownIt:
 class Section:
     html: str
     image_orders: tuple[int, ...]
+    heading: str | None = None
 
 
 def _blocks(tokens: list[Token]) -> list[list[Token]]:
@@ -91,24 +93,34 @@ def _render_block(parser: MarkdownIt, block: list[Token], env: dict) -> list[str
 def note_sections(markdown: str) -> list[Section]:
     parser = _parser()
     env: dict = {}
+    blocks = _blocks(parser.parse(markdown, env))
     sections = []
     parts: list[str] = []
     images: list[int] = []
     size = 0
-    for block in _blocks(parser.parse(markdown, env)):
-        if block[0].type == "heading_open" and block[0].tag in {"h1", "h2"} and parts:
-            sections.append(Section("".join(parts), tuple(images)))
-            parts, images, size = [], [], 0
+    heading = None
+    for block in blocks:
+        if block[0].type == "heading_open" and block[0].tag == "h2":
+            if parts:
+                sections.append(Section("".join(parts), tuple(images), heading))
+                parts, images, size = [], [], 0
+            children = block[1].children or []
+            title = "".join(
+                " " if token.type in {"softbreak", "hardbreak"} else token.content
+                for token in children
+            )
+            heading = " ".join(title.split()) or "Без названия"
         for html in _render_block(parser, block, env):
             orders = [int(value) for value in _MEDIA_TAG.findall(html)]
             if parts and (size + len(html) > _PAGE_SIZE or len(images) + len(orders) > _PHOTOS_PER_PAGE):
-                sections.append(Section("".join(parts), tuple(images)))
+                sections.append(Section("".join(parts), tuple(images), heading))
                 parts, images, size = [], [], 0
+                heading = None
             parts.append(html)
             images.extend(order for order in orders if order not in images)
             size += len(html)
     if parts:
-        sections.append(Section("".join(parts), tuple(images)))
+        sections.append(Section("".join(parts), tuple(images), heading))
     return sections or [Section("<p>Конспект пуст.</p>", ())]
 
 
@@ -137,19 +149,58 @@ async def _load_photo(
         return None
 
 
+async def _load_sections(
+    api: httpx.AsyncClient, telegram_id: int, material_id: str, message: Message,
+) -> list[Section] | None:
+    try:
+        note = await _request(api, telegram_id, "GET", f"materials/{material_id}/notes")
+    except httpx.HTTPError as error:
+        await _show_error(message, error, "Не удалось открыть конспект.")
+        return None
+    return note_sections(note.json()["content"])
+
+
+@router.callback_query(F.data.regexp(rf"^toc:{_MATERIAL_ID}:\d{{1,5}}$"))
+async def show_contents(query: CallbackQuery, api: httpx.AsyncClient) -> None:
+    await query.answer()
+    if not isinstance(query.message, Message) or not query.data:
+        return
+    _, material_id, page_string = query.data.split(":")
+    sections = await _load_sections(api, query.from_user.id, material_id, query.message)
+    if sections is None:
+        return
+    entries = [(index, section.heading) for index, section in enumerate(sections) if section.heading]
+    if not entries:
+        await query.message.answer("В этом конспекте нет разделов второго уровня.", reply_markup=keyboard([
+            button("Читать конспект", f"notes:{material_id}:0"),
+        ]))
+        return
+    page = min(int(page_string), (len(entries) - 1) // _CONTENTS_PAGE_SIZE)
+    start = page * _CONTENTS_PAGE_SIZE
+    rows = [
+        [button(f"{number}. {title[:58]}", f"notes:{material_id}:{index}")]
+        for number, (index, title) in enumerate(entries[start:start + _CONTENTS_PAGE_SIZE], start + 1)
+    ]
+    navigation = []
+    if page:
+        navigation.append(button("Назад", f"toc:{material_id}:{page - 1}"))
+    if start + _CONTENTS_PAGE_SIZE < len(entries):
+        navigation.append(button("Далее", f"toc:{material_id}:{page + 1}"))
+    if navigation:
+        rows.append(navigation)
+    await query.message.answer("Содержание конспекта", reply_markup=keyboard(*rows))
+
+
 @router.callback_query(F.data.regexp(rf"^notes:{_MATERIAL_ID}:\d{{1,5}}$"))
 async def show_notes(query: CallbackQuery, api: httpx.AsyncClient) -> None:
     await query.answer()
     if not isinstance(query.message, Message) or query.bot is None or not query.data:
         return
     _, material_id, index_string = query.data.split(":")
-    try:
-        note = await _request(api, query.from_user.id, "GET", f"materials/{material_id}/notes")
-    except httpx.HTTPError as error:
-        await _show_error(query.message, error, "Не удалось открыть конспект.")
+    sections = await _load_sections(api, query.from_user.id, material_id, query.message)
+    if sections is None:
         return
 
-    sections = note_sections(note.json()["content"])
     index = min(int(index_string), len(sections) - 1)
     section = sections[index]
     media = await asyncio.gather(*[
@@ -166,6 +217,8 @@ async def show_notes(query: CallbackQuery, api: httpx.AsyncClient) -> None:
     if index + 1 < len(sections):
         navigation.append(button("Далее", f"notes:{material_id}:{index + 1}"))
     rows = [navigation] if navigation else []
+    if any(item.heading for item in sections):
+        rows.append([button("Содержание", f"toc:{material_id}:0")])
     rows.append([button("Скачать PDF", f"pdf:{material_id}")])
     controls = keyboard(*rows)
     try:
