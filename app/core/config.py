@@ -1,3 +1,6 @@
+from typing import Literal
+
+from pydantic import model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -16,6 +19,8 @@ class Settings(BaseSettings):
     smtp_password: str = ""
     smtp_starttls: bool = False
     smtp_from: str = "StudyAI <noreply@studyai.local>"
+    telegram_bot_username: str = ""
+    telegram_backend_secret: str = ""
 
     postgres_host: str = "localhost"
     postgres_port: int = 5432
@@ -31,11 +36,25 @@ class Settings(BaseSettings):
     minio_bucket: str = "lectures"
     minio_secure: bool = False
 
-    llm_api_key: str
+    llm_provider: Literal["qwen", "deepseek"] = "qwen"
+    llm_api_key: str = ""
     llm_api_base: str = "https://token-plan.maas.qwencloudapi.com/compatible-mode/v1"
     llm_model: str = "qwen3.8-flash"
     llm_max_tokens: int = 4096
     max_images_per_request: int = 10
+    deepseek_api_key: str = ""
+    deepseek_document_purpose: Literal[
+        "text_recognition", "rich_layout_recognition"
+    ] = "rich_layout_recognition"
+
+    @model_validator(mode="after")
+    def validate_llm_credentials(self) -> "Settings":
+        if self.llm_provider == "deepseek":
+            if not self.deepseek_api_key.strip():
+                raise ValueError("DEEPSEEK_API_KEY is required for LLM_PROVIDER=deepseek")
+        elif not self.llm_api_key.strip():
+            raise ValueError("LLM_API_KEY is required for LLM_PROVIDER=qwen")
+        return self
 
     @property
     def database_url(self) -> str:

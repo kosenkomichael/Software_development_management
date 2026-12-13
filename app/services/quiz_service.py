@@ -67,6 +67,7 @@ class QuizService:
             raw = await self._llm.complete(
                 system=QUIZ_SYSTEM,
                 user=QUIZ_USER.format(notes=note.content[:8000]),
+                json_output=True,
             )
             parsed = _QuizSchema.model_validate(json.loads(raw))
             await self._save_questions(quiz, parsed)

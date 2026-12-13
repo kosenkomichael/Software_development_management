@@ -39,6 +39,8 @@ export async function apiRequest<T>(path: string, options: ApiRequestOptions = {
       'Invalid or expired reset link': 'Ссылка недействительна, уже использована или истекла. Запросите новое письмо.',
       'Current password is incorrect': 'Текущий пароль указан неверно.',
       'New password must differ': 'Новый пароль должен отличаться от текущего.',
+      'Telegram is already linked': 'Этот профиль или аккаунт Telegram уже привязан.',
+      'Invalid Telegram confirmation code': 'Код привязки неверен или истёк. Запросите новую ссылку.',
       'Invalid credentials': 'Неверный email или пароль.',
       'Email already registered': 'Этот email уже зарегистрирован.',
       'Account is disabled': 'Аккаунт отключён.',

@@ -11,4 +11,5 @@ venv
 .mypy_cache
 .ruff_cache
 tests
+files_for_test
 node_modules

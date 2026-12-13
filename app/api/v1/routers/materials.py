@@ -11,7 +11,7 @@ from minio.error import S3Error
 from sqlalchemy import func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 
-from app.core.dependencies import CurrentUser
+from app.core.dependencies import CurrentUser, MaterialReader
 from app.core.jwt import create_download_token, decode_download_token
 from app.db.session import get_session
 from app.models.material import Material, MaterialStatus
@@ -114,7 +114,7 @@ async def upload_material(
 
 @router.get("/", response_model=MaterialListResponse)
 async def list_materials(
-    current_user: CurrentUser,
+    current_user: MaterialReader,
     session: Annotated[AsyncSession, Depends(get_session)],
     page: Annotated[int, Query(ge=1)] = 1,
     page_size: Annotated[int, Query(ge=1, le=100)] = 20,

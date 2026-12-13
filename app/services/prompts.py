@@ -6,7 +6,7 @@ Rules:
 - Be thorough but concise — a student should be able to learn the topic from your notes
 - Write in the same language as the source material
 - Write formulas in LaTeX: inline as $...$ and display as $$...$$
-- If the source contains images (you are told how many below), embed each one at the right place in the notes as a standalone line exactly of the form [IMAGE_N] where N is the image number from 1 to the stated count, numbered in document order. You may add a short caption on the line after the label. Do not skip, merge or renumber images."""
+- Place each image identified by the user at the right place in the notes. Use its assigned [IMAGE_N] label on a standalone line. You may add a short caption on that line after the label. Do not skip, merge or renumber the identified images."""
 
 NOTES_USER = """Create comprehensive structured study notes from the following lecture material:
 

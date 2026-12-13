@@ -83,6 +83,18 @@ services:
         condition: service_healthy
     restart: unless-stopped
 
+  bot:
+    build: ./app/bot
+    profiles: ["telegram"]
+    command: python -m app.bot
+    env_file:
+      - .env
+      - path: .env.telegram
+        required: false
+    depends_on:
+      - api
+    restart: unless-stopped
+
   frontend:
     build: ./frontend
     ports:
