@@ -20,7 +20,6 @@ class Settings(BaseSettings):
     smtp_starttls: bool = False
     smtp_from: str = "StudyAI <noreply@studyai.local>"
     telegram_bot_username: str = ""
-    telegram_backend_secret: str = ""
     telegram_bot_token: SecretStr = SecretStr("")
 
     postgres_host: str = "localhost"

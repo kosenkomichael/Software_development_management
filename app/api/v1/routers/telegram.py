@@ -12,8 +12,9 @@ from app.core.dependencies import CurrentUser, require_telegram_bot
 from app.db.redis import Redis, get_redis
 from app.db.session import get_session
 from app.models.user import User
-from app.schemas.auth import SixDigitCode
-from app.services.telegram_codes import consume_code, store_code
+from app.schemas.auth import SixDigitCode, TelegramChallenge, TelegramCodeRequest
+from app.services.auth_service import AuthService
+from app.services.telegram_codes import consume_code, store_code, telegram_bot_username
 
 router = APIRouter(prefix="/telegram", tags=["telegram"])
 RedisClient = Annotated[Redis, Depends(get_redis)]
@@ -31,10 +32,7 @@ class ConfirmLink(BaseModel):
 
 
 def _enabled() -> bool:
-    return bool(
-        settings.telegram_bot_username and settings.telegram_backend_secret
-        and settings.telegram_bot_token.get_secret_value()
-    )
+    return bool(settings.telegram_bot_token.get_secret_value())
 
 
 @router.get("/link")
@@ -50,9 +48,10 @@ async def start_link(user: CurrentUser, redis: RedisClient) -> dict[str, str]:
         raise HTTPException(status_code=409, detail="Telegram is already linked")
     if not await redis.set(f"tg:link-cooldown:{user.id}", "1", nx=True, ex=3):
         raise HTTPException(status_code=429, detail="Too many requests")
+    username = await telegram_bot_username()
     token = token_urlsafe(24)
     await redis.setex(f"tg:link:{token}", _LINK_TTL, str(user.id))
-    return {"url": f"https://t.me/{settings.telegram_bot_username}?start={token}"}
+    return {"url": f"https://t.me/{username}?start={token}"}
 
 
 @router.post("/link/claim", dependencies=[Depends(require_telegram_bot)])
@@ -87,3 +86,15 @@ async def confirm_link(
         await session.rollback()
         raise HTTPException(status_code=409, detail="Telegram is already linked") from None
     return Response(status_code=204)
+
+
+@router.post("/unlink", status_code=202, response_model=TelegramChallenge)
+async def start_unlink(user: CurrentUser, redis: RedisClient, session: Database) -> TelegramChallenge:
+    return await AuthService(session, redis).start_telegram_unlink(user.id)
+
+
+@router.post("/unlink/confirm", status_code=204)
+async def confirm_unlink(
+    data: TelegramCodeRequest, user: CurrentUser, redis: RedisClient, session: Database,
+) -> None:
+    await AuthService(session, redis).confirm_telegram_unlink(user.id, data)

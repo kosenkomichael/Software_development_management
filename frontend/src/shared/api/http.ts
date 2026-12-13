@@ -40,6 +40,7 @@ export async function apiRequest<T>(path: string, options: ApiRequestOptions = {
       'Current password is incorrect': 'Текущий пароль указан неверно.',
       'New password must differ': 'Новый пароль должен отличаться от текущего.',
       'Telegram is already linked': 'Этот профиль или аккаунт Telegram уже привязан.',
+      'Telegram account is not linked': 'Telegram уже отвязан.',
       'Invalid Telegram code': 'Код неверный. Проверьте сообщение от бота.',
       'Telegram code expired or used': 'Код истёк, уже использован или исчерпаны попытки. Запросите новый.',
       'Telegram code delivery unavailable': 'Не удалось отправить код в Telegram. Проверьте, что бот не заблокирован, и попробуйте позже.',

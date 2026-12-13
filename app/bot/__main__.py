@@ -8,6 +8,8 @@ from aiogram.exceptions import TelegramAPIError
 from aiogram.filters import Command, CommandObject, CommandStart
 from aiogram.types import BotCommand, CallbackQuery, InlineKeyboardButton, InlineKeyboardMarkup, Message
 
+from app.core.telegram_auth import telegram_bot_auth
+
 from .learning import LearningState, button, router as learning_router
 from .notes import router as notes_router
 
@@ -123,11 +125,12 @@ async def main() -> None:
     dispatcher.include_router(notes_router)
     learning = LearningState()
     base_url = os.getenv("BOT_API_URL", "http://api:8000/api/v1/")
+    token = os.environ["TELEGRAM_BOT_TOKEN"]
     async with (
-        Bot(os.environ["TELEGRAM_BOT_TOKEN"]).context() as bot,
+        Bot(token).context() as bot,
         httpx.AsyncClient(
             base_url=base_url.rstrip("/") + "/",
-            headers={"X-Telegram-Backend-Secret": os.environ["TELEGRAM_BACKEND_SECRET"]},
+            headers={"X-Telegram-Bot-Auth": telegram_bot_auth(token)},
             timeout=15,
             trust_env=False,
         ) as api,

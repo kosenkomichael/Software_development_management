@@ -28,5 +28,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends chromium fonts-
     && rm -rf /var/lib/apt/lists/*
 COPY --from=pdf-assets /assets/node_modules/marked/lib /opt/note-pdf/marked
 COPY --from=pdf-assets /assets/node_modules/katex/dist /opt/note-pdf/katex
+RUN pip install --no-cache-dir "aiogram~=3.32.0" "markdown-it-py~=4.0" \
+    "mdit-py-plugins~=0.5.0" "Pillow~=12.0"
 COPY . .
 USER 1000:1000

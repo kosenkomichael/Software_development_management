@@ -1,15 +1,27 @@
 services:
   api:
     image: ghcr.io/kosenkomichael/software_development_management/api:${IMAGE_TAG:-latest}
+    build: !reset null
     command: uvicorn app.main:app --host 0.0.0.0 --port 8000 --workers 4
-    volumes: []
+    volumes: !reset []
 
   worker:
     image: ghcr.io/kosenkomichael/software_development_management/worker:${IMAGE_TAG:-latest}
-    volumes: []
+    build: !reset null
+    volumes: !reset []
 
   frontend:
     image: ghcr.io/kosenkomichael/software_development_management/frontend:${IMAGE_TAG:-latest}
+    build: !reset null
+
+  bot:
+    image: ghcr.io/kosenkomichael/software_development_management/api:${IMAGE_TAG:-latest}
+    build: !reset null
+    dns:
+      - 10.10.0.1
+    sysctls:
+      - net.ipv6.conf.all.disable_ipv6=1
+      - net.ipv6.conf.default.disable_ipv6=1
 
 networks:
   default:
