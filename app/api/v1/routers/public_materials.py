@@ -37,6 +37,7 @@ from app.schemas.public_material import (
 )
 from app.services.material_access import audience_condition, can_access
 from app.services.material_import_service import import_material
+from app.services.note_pdf import note_pdf_response
 from app.services.storage_service import StorageService
 
 router = APIRouter(tags=["public materials"])
@@ -296,6 +297,17 @@ async def download(material_id: str, current_user: CurrentUser, session: Session
             ),
         },
     )
+
+
+@router.get("/public-materials/{material_id}/notes/pdf", response_class=Response)
+async def download_public_notes_pdf(
+    material_id: str, current_user: CurrentUser, session: Session,
+) -> Response:
+    material, _ = await available(material_id, session, current_user)
+    note = await session.scalar(select(Note).where(Note.material_id == material.id))
+    if note is None:
+        raise HTTPException(409, "Notes not ready yet")
+    return await note_pdf_response(material, note, session, storage)
 
 
 @router.get("/public-materials/{material_id}/images/{order}")

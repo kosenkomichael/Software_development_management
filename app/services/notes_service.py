@@ -21,6 +21,8 @@ from app.services.text_extractor import extract_images, extract_text
 _IMAGE_N_RE = re.compile(r"\[IMAGE_(\d+)\]")
 _MATH_INLINE_RE = re.compile(r"\\\((.+?)\\\)", re.DOTALL)
 _MATH_BLOCK_RE = re.compile(r"\\\[(.+?)\\\]", re.DOTALL)
+_DEEPSEEK_IMAGE_TYPES = {"image/jpeg", "image/png", "image/gif", "image/webp"}
+_DEEPSEEK_INLINE_IMAGE_BUDGET = 30 * 1024 * 1024
 
 
 class NotesService:
@@ -55,7 +57,6 @@ class NotesService:
                 self._storage.delete_prefix, f"images/{material_id}/"
             )
 
-            image_rows: list[MaterialImage] = []
             for i, (data, mime) in enumerate(images, start=1):
                 s3_key = await run_in_threadpool(
                     self._storage.upload_image, data, str(material_id), i, mime
@@ -68,10 +69,24 @@ class NotesService:
                     mime_type=mime,
                 )
                 self._session.add(row)
-                image_rows.append(row)
             await self._session.flush()
 
-            if material.content_type == "application/pdf":
+            t0 = time.monotonic()
+            image_count = len(images)
+            if self._llm.uses_files_api:
+                text = ""
+                file_parts = [
+                    await self._llm.upload_document(
+                        material.original_filename, file_data, material.content_type
+                    ),
+                    *_labeled_deepseek_images(images),
+                ]
+                images_note = (
+                    "Only use [IMAGE_N] placeholders explicitly labeled as attachments "
+                    "in this request. The document may include other illustrations. "
+                    "Describe those in words where relevant without inventing image labels."
+                )
+            elif material.content_type == "application/pdf":
                 text = ""
                 file_parts = [pdf_file_part(material.original_filename, file_data)]
             else:
@@ -83,15 +98,14 @@ class NotesService:
                     for data, mime in images[: settings.max_images_per_request]
                 ]
 
-            images_note = (
-                f"The source contains {len(images)} image(s), numbered [IMAGE_1]"
-                + (f" to [IMAGE_{len(images)}]" if len(images) > 1 else "")
-                + " in document order. Embed each as instructed."
-                if images
-                else ""
-            )
-
-            t0 = time.monotonic()
+            if not self._llm.uses_files_api:
+                images_note = (
+                    f"The source contains {image_count} image(s), numbered [IMAGE_1]"
+                    + (f" to [IMAGE_{image_count}]" if image_count > 1 else "")
+                    + " in document order. Embed each as instructed."
+                    if image_count
+                    else ""
+                )
             content = await self._llm.complete(
                 system=NOTES_SYSTEM,
                 user=NOTES_USER.format(text=text[:12000], images_note=images_note),
@@ -105,7 +119,7 @@ class NotesService:
                 material_id=material_id,
                 user_id=material.user_id,
                 content=content,
-                llm_model=settings.llm_model,
+                llm_model=self._llm.model,
                 generation_time_ms=elapsed_ms,
             )
             await self._note_repo.save(note)
@@ -114,18 +128,32 @@ class NotesService:
             return note
 
         except Exception:
-            # Flushed MaterialImage rows are discarded by the implicit rollback
-            # in the failed-status commit path; just clean up MinIO objects.
+            await self._session.rollback()
             await run_in_threadpool(
                 self._storage.delete_prefix, f"images/{material_id}/"
             )
-            material.status = MaterialStatus.failed
+            await self._image_repo.delete_by_material(material_id)
+            failed_material = await self._material_repo.get_by_id(material_id)
+            if failed_material is not None:
+                failed_material.status = MaterialStatus.failed
             await self._session.commit()
             raise
 
     async def _download(self, material: Material) -> bytes:
         data, _ = await run_in_threadpool(self._storage.get_object, material.s3_key)
         return data
+
+
+def _labeled_deepseek_images(images: list[tuple[bytes, str]]) -> list[dict]:
+    parts = []
+    remaining = _DEEPSEEK_INLINE_IMAGE_BUDGET
+    for number, (data, mime) in enumerate(images[: settings.max_images_per_request], start=1):
+        if mime not in _DEEPSEEK_IMAGE_TYPES or len(data) > remaining:
+            continue
+        parts.append({"type": "text", "text": f"Attachment label for the following image: [IMAGE_{number}]"})
+        parts.append(image_url_part(data, mime))
+        remaining -= len(data)
+    return parts
 
 
 def _normalize_math(content: str) -> str:

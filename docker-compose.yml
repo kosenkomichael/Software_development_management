@@ -56,11 +56,16 @@ services:
     restart: unless-stopped
 
   api:
-    build: .
+    build:
+      context: .
+      target: pdf-api
     command: uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload
     ports:
       - "8000:8000"
-    env_file: .env
+    env_file:
+      - .env
+      - path: .env.telegram
+        required: false
     depends_on:
       postgres:
         condition: service_healthy
@@ -73,7 +78,9 @@ services:
     restart: unless-stopped
 
   worker:
-    build: .
+    build:
+      context: .
+      target: runtime
     command: celery -A app.workers.celery_app worker --loglevel=info
     env_file: .env
     depends_on:
@@ -81,6 +88,19 @@ services:
         condition: service_healthy
       redis:
         condition: service_healthy
+    restart: unless-stopped
+
+  bot:
+    build: ./app/bot
+    profiles: ["telegram"]
+    command: python -m app.bot
+    env_file:
+      - path: .env.telegram
+        required: false
+    environment:
+      TELEGRAM_BACKEND_SECRET: ${TELEGRAM_BACKEND_SECRET:-}
+    depends_on:
+      - api
     restart: unless-stopped
 
   frontend:

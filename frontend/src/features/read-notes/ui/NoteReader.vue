@@ -24,6 +24,8 @@ const article = ref<HTMLElement>()
 const activeId = ref('')
 const images = ref<Record<number, string>>({})
 const imageErrors = ref<Record<number, string>>({})
+const pdfPending = ref(false)
+const pdfError = ref('')
 const markdown = computed(() =>
   renderNoteMarkdown(props.content, {
     prefix,
@@ -175,15 +177,38 @@ onBeforeUnmount(() => {
   window.removeEventListener('resize', onScroll)
   if (frame !== undefined) cancelAnimationFrame(frame)
 })
-function download() {
-  const url = URL.createObjectURL(
-    new Blob([props.content], { type: 'text/markdown;charset=utf-8' })
-  )
+function saveDownload(blob: Blob, filename: string) {
+  const url = URL.createObjectURL(blob)
   const anchor = document.createElement('a')
   anchor.href = url
-  anchor.download = `${props.filename?.replace(/\.[^.]+$/, '') || 'конспект'}.md`
+  anchor.download = filename
   anchor.click()
   setTimeout(() => URL.revokeObjectURL(url), 1000)
+}
+
+function downloadMarkdown() {
+  const title = props.filename?.replace(/\.[^.]+$/, '') || 'конспект'
+  saveDownload(new Blob([props.content], { type: 'text/markdown;charset=utf-8' }), `${title}.md`)
+}
+
+async function downloadPdf() {
+  if (pdfPending.value || !imageMaterialId.value) return
+  const title = props.filename?.replace(/\.[^.]+$/, '') || 'конспект'
+  pdfPending.value = true
+  pdfError.value = ''
+  try {
+    const signal = AbortSignal.timeout(90_000)
+    const pdf = props.publicMaterialId
+      ? await publicApi.notesPdf(props.publicMaterialId, signal)
+      : await api.notesPdf(imageMaterialId.value, signal)
+    saveDownload(pdf, `${title}.pdf`)
+  } catch (error) {
+    pdfError.value = error instanceof Error && error.name !== 'AbortError'
+      ? error.message
+      : 'Не удалось скачать PDF. Попробуйте ещё раз.'
+  } finally {
+    pdfPending.value = false
+  }
 }
 </script>
 
@@ -228,9 +253,17 @@ function download() {
         v-if="!collapsed"
         class="note-reader__download"
         variant="transparent"
-        @click="download"
-        ><template #icon-left><Download /></template>Скачать конспект</BaseButton
+        @click="downloadMarkdown"
+        ><template #icon-left><Download /></template>Скачать Markdown</BaseButton
       >
+      <BaseButton
+        v-if="!collapsed && imageMaterialId"
+        class="note-reader__download"
+        variant="transparent"
+        :loading="pdfPending"
+        @click="downloadPdf"
+      ><template #icon-left><Download /></template>Скачать PDF</BaseButton>
+      <p v-if="!collapsed && pdfError" class="text-4" role="alert">{{ pdfError }}</p>
     </aside>
     <article
       ref="article"

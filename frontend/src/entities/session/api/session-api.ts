@@ -14,6 +14,11 @@ export interface Tokens {
   token_type: string
 }
 
+export interface TelegramChallenge {
+  challenge_id: string
+  expires_in: number
+}
+
 export interface Credentials {
   email: string
   password: string
@@ -26,9 +31,14 @@ export const sessionApi = {
       body: JSON.stringify(credentials),
     }),
   login: (credentials: Credentials) =>
-    apiRequest<Tokens>('/auth/login', {
+    apiRequest<Tokens | TelegramChallenge>('/auth/login', {
       method: 'POST',
       body: JSON.stringify(credentials),
+    }),
+  confirmLogin: (challengeId: string, code: string) =>
+    apiRequest<Tokens>('/auth/login/confirm', {
+      method: 'POST',
+      body: JSON.stringify({ challenge_id: challengeId, code }),
     }),
   refresh: (refreshToken: string) =>
     apiRequest<Tokens>('/auth/refresh', {

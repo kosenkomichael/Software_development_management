@@ -1,10 +1,11 @@
 import re
 from datetime import datetime
-from typing import Literal
+from typing import Annotated, Literal
 
 from pydantic import BaseModel, Field, field_validator
 
 _EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
+SixDigitCode = Annotated[str, Field(pattern=r"^[0-9]{6}$")]
 
 
 class RegisterRequest(BaseModel):
@@ -33,6 +34,16 @@ class TokenResponse(BaseModel):
     access_token: str
     refresh_token: str
     token_type: str = "bearer"
+
+
+class TelegramChallenge(BaseModel):
+    challenge_id: str
+    expires_in: int
+
+
+class TelegramCodeRequest(BaseModel):
+    challenge_id: str = Field(pattern=r"^[A-Za-z0-9_-]{32}$")
+    code: SixDigitCode
 
 
 class RefreshRequest(BaseModel):

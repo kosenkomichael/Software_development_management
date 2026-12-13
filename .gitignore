@@ -1,4 +1,5 @@
 .env
+.env.telegram
 venv/
 __pycache__/
 *.pyc
@@ -18,3 +19,4 @@ quiz_out.json
 *.pdf
 *.docx
 data/
+files_for_test/

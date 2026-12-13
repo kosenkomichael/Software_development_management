@@ -18,8 +18,12 @@ from app.core.jwt import (
 from app.core.security import credential_version, hash_password, verify_password
 from app.models.user import User
 from app.repositories.user_repository import UserRepository
-from app.schemas.auth import LoginRequest, ProfileUpdateRequest, RegisterRequest, TokenResponse
+from app.schemas.auth import (
+    LoginRequest, ProfileUpdateRequest, RegisterRequest, TelegramChallenge,
+    TelegramCodeRequest, TokenResponse,
+)
 from app.services.mail_service import send_password_reset
+from app.services.telegram_codes import CODE_TTL, consume_code, send_telegram_code, store_code
 
 _REFRESH_TTL = 60 * 60 * 24 * 7  # 7 days in seconds
 
@@ -42,7 +46,7 @@ class AuthService:
         await self._session.commit()
         return user
 
-    async def login(self, data: LoginRequest) -> TokenResponse:
+    async def login(self, data: LoginRequest) -> TokenResponse | TelegramChallenge:
         user = await self._repo.get_by_email(data.email)
         if not user or not verify_password(data.password, user.hashed_password):
             raise HTTPException(
@@ -54,7 +58,58 @@ class AuthService:
                 status_code=status.HTTP_403_FORBIDDEN,
                 detail="Account is disabled",
             )
+        version = credential_version(user.hashed_password)
+        user = await self._locked_user(user.id)
+        if credential_version(user.hashed_password) != version:
+            raise HTTPException(status_code=401, detail="Invalid credentials")
+        if user.telegram_user_id is not None:
+            return await self._start_telegram_challenge(user, "login", "Вход в StudyAI")
         return await self._issue_tokens(str(user.id))
+
+    async def _start_telegram_challenge(
+        self, user: User, purpose: str, action: str, new_hash: str | None = None,
+    ) -> TelegramChallenge:
+        telegram_id = user.telegram_user_id
+        if telegram_id is None:
+            raise HTTPException(409, "Telegram account is not linked")
+        uid = str(user.id)
+        payload = {
+            "uid": uid, "telegram_id": str(telegram_id),
+            "cv": credential_version(user.hashed_password), "new_hash": new_hash,
+        }
+        # Release the account lock before calling Telegram.
+        await self._session.commit()
+        if not await self._redis.set(f"tg:code-cooldown:{purpose}:{uid}", "1", nx=True, ex=30):
+            raise HTTPException(429, "Too many requests")
+        challenge = secrets.token_urlsafe(24)
+        key = self._challenge_key(purpose, challenge, uid)
+        code = await store_code(self._redis, key, payload)
+        try:
+            await send_telegram_code(telegram_id, code, action)
+        except HTTPException:
+            await self._redis.delete(key)
+            raise
+        return TelegramChallenge(challenge_id=challenge, expires_in=CODE_TTL)
+
+    @staticmethod
+    def _challenge_key(purpose: str, challenge: str, uid: str) -> str:
+        scope = uid if purpose == "password" else "login"
+        return f"tg:auth:{scope}:{challenge}"
+
+    async def confirm_login(self, data: TelegramCodeRequest) -> TokenResponse:
+        key = self._challenge_key("login", data.challenge_id, "")
+        payload = await consume_code(self._redis, key, data.code)
+        user = await self._locked_user(uuid.UUID(payload["uid"]))
+        self._validate_telegram_challenge(user, payload)
+        return await self._issue_tokens(payload["uid"])
+
+    @staticmethod
+    def _validate_telegram_challenge(user: User, payload: dict) -> None:
+        if (
+            payload["telegram_id"] != str(user.telegram_user_id)
+            or payload["cv"] != credential_version(user.hashed_password)
+        ):
+            raise HTTPException(410, "Telegram code expired or used")
 
     async def refresh(self, refresh_token: str) -> TokenResponse:
         payload = decode_refresh_token(refresh_token)
@@ -171,9 +226,7 @@ class AuthService:
         tokens = await self._issue_tokens(str(user.id)) if email_changed else None
         return user, tokens
 
-    async def change_password(
-        self, user_id: uuid.UUID, current_password: str, password: str
-    ) -> TokenResponse:
+    async def _locked_user(self, user_id: uuid.UUID) -> User:
         user = await self._session.scalar(
             select(User)
             .where(User.id == user_id)
@@ -182,10 +235,32 @@ class AuthService:
         )
         if user is None or not user.is_active:
             raise HTTPException(status_code=401, detail="User not found")
+        return user
+
+    async def change_password(
+        self, user_id: uuid.UUID, current_password: str, password: str
+    ) -> TokenResponse | TelegramChallenge:
+        user = await self._locked_user(user_id)
         if not verify_password(current_password, user.hashed_password):
             raise HTTPException(status_code=400, detail="Current password is incorrect")
         if verify_password(password, user.hashed_password):
             raise HTTPException(status_code=400, detail="New password must differ")
-        user.hashed_password = hash_password(password)
+        new_hash = hash_password(password)
+        if user.telegram_user_id is not None:
+            return await self._start_telegram_challenge(
+                user, "password", "Смена пароля StudyAI", new_hash,
+            )
+        user.hashed_password = new_hash
         await self._session.commit()
-        return await self._issue_tokens(str(user.id))
+        return await self._issue_tokens(str(user_id))
+
+    async def confirm_password_change(
+        self, user_id: uuid.UUID, data: TelegramCodeRequest,
+    ) -> TokenResponse:
+        key = self._challenge_key("password", data.challenge_id, str(user_id))
+        payload = await consume_code(self._redis, key, data.code)
+        user = await self._locked_user(user_id)
+        self._validate_telegram_challenge(user, payload)
+        user.hashed_password = payload["new_hash"]
+        await self._session.commit()
+        return await self._issue_tokens(str(user_id))

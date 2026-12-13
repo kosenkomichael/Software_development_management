@@ -6,6 +6,7 @@ import { ProfileEditor } from '@/features/edit-profile'
 import { useSessionStore } from '@/entities/session'
 import { BaseButton } from '@/shared/ui/button'
 import { designAssets } from '@/shared/assets'
+import TelegramConnection from './TelegramConnection.vue'
 
 const session = useSessionStore()
 const editing = ref(false)
@@ -47,6 +48,7 @@ const initial = computed(
     </BaseButton>
   </section>
 
+  <TelegramConnection />
   <ProfileEditor :open="editing" @close="editing = false" />
 </template>
 

@@ -1,14 +1,18 @@
 <script setup lang="ts">
 import { reactive, ref, watch } from 'vue'
-import { useSessionStore } from '@/entities/session'
+import { useSessionStore, type TelegramChallenge } from '@/entities/session'
+import { ApiError } from '@/shared/api'
 import { BaseModal } from '@/shared/ui/modal'
 import { BaseButton } from '@/shared/ui/button'
+import TelegramCodeInput from '@/shared/ui/telegram-code/TelegramCodeInput.vue'
 const props = defineProps<{ open: boolean }>()
 const emit = defineEmits<{ close: []; changed: [] }>()
 const session = useSessionStore()
 function close() { if (!session.isPending) emit('close') }
 const form = reactive({ current: '', password: '', confirmation: '' })
 const error = ref('')
+const challenge = ref<TelegramChallenge | null>(null)
+const code = ref('')
 watch(
   () => props.open,
   () => {
@@ -16,6 +20,8 @@ watch(
     form.password = ''
     form.confirmation = ''
     error.value = ''
+    challenge.value = null
+    code.value = ''
   }
 )
 function validate() {
@@ -27,19 +33,35 @@ function validate() {
 }
 async function save() {
   if (session.isPending) return
-  validate()
+  if (challenge.value) error.value = code.value.length === 6 ? '' : 'Введите 6 цифр.'
+  else validate()
   if (error.value) return
   try {
-    await session.changePassword(form.current, form.password)
+    if (challenge.value) {
+      await session.confirmPasswordChange(challenge.value.challenge_id, code.value)
+    } else {
+      challenge.value = await session.changePassword(form.current, form.password)
+      form.current = ''; form.password = ''; form.confirmation = ''
+      if (challenge.value) return
+    }
     form.current = ''; form.password = ''; form.confirmation = ''
     emit('changed')
-  } catch (reason) { error.value = reason instanceof Error ? reason.message : 'Не удалось изменить пароль.' }
+  } catch (reason) {
+    if (reason instanceof ApiError && reason.status === 410) challenge.value = null
+    code.value = ''
+    error.value = reason instanceof Error ? reason.message : 'Не удалось изменить пароль.'
+  }
 }
 </script>
 <template>
   <BaseModal :open="open" labelledby="password-title" @close="close"
     ><form class="password-modal" @submit.prevent="save">
       <h2 id="password-title" class="title-3">Смена пароля</h2>
+      <label v-if="challenge" class="app-field text-2">
+        Код из Telegram
+        <TelegramCodeInput v-model="code" :disabled="session.isPending" autofocus />
+      </label>
+      <template v-else>
       <label class="app-field text-2"
         >Введите старый пароль<input
           v-model="form.current"
@@ -72,12 +94,13 @@ async function save() {
           :disabled="session.isPending"
           @blur="form.confirmation && validate()"
       /></label>
+      </template>
       <p v-if="error" class="text-3 danger" role="alert">{{ error }}</p>
       <p class="notice text-3">После смены пароля другие устройства выйдут из аккаунта.</p>
       <div class="password-modal__actions">
         <BaseButton variant="transparent" :disabled="session.isPending" @click="close">Отмена</BaseButton
-        ><BaseButton type="submit" :loading="session.isPending"
-          >Сохранить</BaseButton
+        ><BaseButton type="submit" :loading="session.isPending" :disabled="!!challenge && code.length !== 6"
+          >{{ challenge ? 'Подтвердить смену пароля' : 'Сохранить' }}</BaseButton
         >
       </div>
     </form></BaseModal

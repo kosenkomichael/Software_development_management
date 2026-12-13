@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy"
+        content="default-src 'none'; script-src file: 'unsafe-inline'; style-src file: 'unsafe-inline'; font-src file:; img-src data:; base-uri 'none'; form-action 'none'">
+  <link rel="stylesheet" href="file:///opt/note-pdf/katex/katex.min.css">
+  <style>
+    @page { size: A4; margin: 18mm 17mm; }
+    body { font: 10.5pt/1.53 "DejaVu Sans", sans-serif; color: #172539; }
+    header { border-bottom: 2px solid #28507d; margin-bottom: 16pt; padding-bottom: 9pt; }
+    h1 { font-size: 19pt; margin: 0; }
+    main h1 { font-size: 16pt; }
+    h2 { font-size: 14pt; color: #244b75; }
+    h3 { font-size: 11.5pt; }
+    h1, h2, h3, h4 { break-after: avoid; overflow-wrap: anywhere; }
+    p { margin: 0 0 9pt; orphans: 3; widows: 3; }
+    ul, ol { padding-left: 21pt; }
+    li p { margin: 0 0 3pt; }
+    img { display: block; max-width: 100%; max-height: 155mm; margin: 9pt auto;
+          object-fit: contain; break-inside: avoid; }
+    table { border-collapse: collapse; width: 100%; margin: 10pt 0; }
+    thead { display: table-header-group; background: #eaf0f6; }
+    tr { break-inside: avoid; }
+    th, td { padding: 5pt; border: 1px solid #aebaca; overflow-wrap: anywhere; }
+    code { font-family: "DejaVu Sans Mono", monospace; font-size: 9pt; }
+    pre { white-space: pre-wrap; overflow-wrap: anywhere; padding: 7pt; background: #eef2f6; }
+    blockquote { margin-left: 0; padding-left: 10pt; border-left: 3px solid #aebaca; }
+    a { color: #244b75; overflow-wrap: anywhere; }
+    .katex-display { break-inside: avoid; }
+  </style>
+</head>
+<body>
+  <header><h1 id="note-title"></h1></header>
+  <main id="note-body"></main>
+  <script id="note-data" type="application/json">__NOTE_DATA__</script>
+  <script src="file:///opt/note-pdf/marked/marked.umd.js"></script>
+  <script src="file:///opt/note-pdf/katex/katex.min.js"></script>
+  <script src="file:///opt/note-pdf/katex/contrib/auto-render.min.js"></script>
+  <script>
+    const data = JSON.parse(document.getElementById('note-data').textContent);
+    document.title = data.title;
+    document.getElementById('note-title').textContent = data.title;
+    const body = document.getElementById('note-body');
+    const escape = text => String(text).replace(/[&<>"']/g, char => ({
+      '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
+    })[char]);
+    const renderer = new marked.Renderer();
+    renderer.html = token => escape(token.text);
+    renderer.link = function (token) {
+      const label = this.parser.parseInline(token.tokens);
+      return /^(https?:\/\/|mailto:|#)/i.test(token.href)
+        ? '<a href="' + escape(token.href) + '">' + label + '</a>'
+        : label;
+    };
+    renderer.image = token => {
+      const match = /^\/api\/v1\/materials\/[0-9a-f-]+\/images\/(\d+)$/i.exec(token.href);
+      const source = match && data.images[Number(match[1])];
+      return source
+        ? '<img src="' + source + '" alt="' + escape(token.text) + '">'
+        : escape(token.text || 'Рисунок недоступен');
+    };
+    // Hide math from Markdown so that backslashes and underscores reach KaTeX intact.
+    const math = [];
+    const protect = content => content.replace(/\$\$[\s\S]+?\$\$|\$[^$\n]+?\$|\\\([\s\S]+?\\\)|\\\[[\s\S]+?\\\]/g,
+      source => '\uE000' + (math.push(source) - 1) + '\uE001');
+    const source = data.markdown.split(/(```[\s\S]*?```|~~~[\s\S]*?~~~|`[^`\n]*`)/g)
+      .map((part, index) => index % 2 ? part : protect(part)).join('');
+    body.innerHTML = new marked.Marked({ renderer, gfm: true }).parse(source)
+      .replace(/\uE000(\d+)\uE001/g, (_, index) => escape(math[Number(index)] || ''));
+    renderMathInElement(body, {
+      delimiters: [
+        { left: '$$', right: '$$', display: true },
+        { left: '$', right: '$', display: false },
+        { left: '\\(', right: '\\)', display: false },
+        { left: '\\[', right: '\\]', display: true },
+      ],
+      throwOnError: false, trust: false, maxExpand: 500,
+    });
+  </script>
+</body>
+</html>

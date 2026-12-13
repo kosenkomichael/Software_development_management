@@ -1,8 +1,10 @@
 <script setup lang="ts">
 import { onBeforeUnmount, reactive, ref } from 'vue'
 import { Lock, User } from 'lucide-vue-next'
+import { ApiError } from '@/shared/api'
 import { BaseButton } from '@/shared/ui/button'
-import { useSessionStore } from '@/entities/session'
+import TelegramCodeInput from '@/shared/ui/telegram-code/TelegramCodeInput.vue'
+import { useSessionStore, type TelegramChallenge } from '@/entities/session'
 import { useAuthModalStore } from '../model'
 
 const props = withDefaults(
@@ -24,6 +26,8 @@ const login = ref(props.initialEmail)
 const password = ref('')
 const passwordConfirmation = ref('')
 const remember = ref(false)
+const challenge = ref<TelegramChallenge | null>(null)
+const code = ref('')
 const loginInput = ref<HTMLInputElement>()
 const passwordInput = ref<HTMLInputElement>()
 const confirmationInput = ref<HTMLInputElement>()
@@ -42,6 +46,19 @@ async function submit() {
   if (session.isPending || session.isInitializing) return
   status.value = ''
   isError.value = false
+  if (challenge.value) {
+    try {
+      await session.confirmLogin(challenge.value.challenge_id, code.value, remember.value)
+      if (!disposed) emit('authenticated')
+    } catch (error) {
+      if (disposed) return
+      if (error instanceof ApiError && error.status === 410) challenge.value = null
+      code.value = ''
+      status.value = error instanceof Error ? error.message : 'Не удалось подтвердить вход.'
+      isError.value = true
+    }
+    return
+  }
   const email = login.value.trim().toLowerCase()
   errors.login = !email
     ? 'Введите email'
@@ -73,8 +90,9 @@ async function submit() {
         await session.register({ email, password: password.value })
         if (!disposed) emit('registered', email)
       } else {
-        await session.login({ email, password: password.value }, remember.value)
-        if (!disposed) emit('authenticated')
+        const result = await session.login({ email, password: password.value }, remember.value)
+        if (!disposed && result) challenge.value = result
+        else if (!disposed) emit('authenticated')
       }
       password.value = ''
       passwordConfirmation.value = ''
@@ -86,6 +104,13 @@ async function submit() {
     }
   }
 }
+
+function cancelChallenge() {
+  challenge.value = null
+  code.value = ''
+  status.value = ''
+  isError.value = false
+}
 </script>
 
 <template>
@@ -96,7 +121,14 @@ async function submit() {
     novalidate
     @submit.prevent="submit"
   >
-    <div class="login-form__fields">
+    <div v-if="challenge" class="login-form__fields">
+      <label class="app-field text-2">
+        Код из Telegram
+        <TelegramCodeInput v-model="code" :disabled="session.isPending" autofocus />
+      </label>
+      <p class="text-4">Введите 6 цифр из сообщения бота.</p>
+    </div>
+    <div v-else class="login-form__fields">
       <div class="login-form__field">
         <label class="login-form__input-wrap">
           <User :size="30" aria-hidden="true" />
@@ -175,14 +207,14 @@ async function submit() {
       </div>
     </div>
     <RouterLink
-      v-if="mode === 'login'"
+      v-if="mode === 'login' && !challenge"
       class="text-2 login-form__forgot"
       to="/forgot-password"
       @click="useAuthModalStore().close()"
       >Забыли пароль?</RouterLink
     >
     <div class="login-form__bottom">
-      <label class="login-form__remember text-2" v-if="mode === 'login'"
+      <label class="login-form__remember text-2" v-if="mode === 'login' && !challenge"
         ><input
           v-model="remember"
           type="checkbox"
@@ -197,10 +229,13 @@ async function submit() {
         class="login-form__submit"
         type="submit"
         :loading="session.isPending"
-        :disabled="session.isInitializing"
+        :disabled="session.isInitializing || (!!challenge && code.length !== 6)"
         full-width
-        >{{ mode === 'register' ? 'Зарегистрироваться' : 'Войти' }}</BaseButton
+        >{{ challenge ? 'Подтвердить вход' : mode === 'register' ? 'Зарегистрироваться' : 'Войти' }}</BaseButton
       >
+      <BaseButton v-if="challenge" variant="transparent" :disabled="session.isPending" @click="cancelChallenge">
+        Назад
+      </BaseButton>
     </div>
   </form>
 </template>
