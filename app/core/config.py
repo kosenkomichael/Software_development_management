@@ -1,6 +1,6 @@
 from typing import Literal
 
-from pydantic import model_validator
+from pydantic import SecretStr, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -21,6 +21,7 @@ class Settings(BaseSettings):
     smtp_from: str = "StudyAI <noreply@studyai.local>"
     telegram_bot_username: str = ""
     telegram_backend_secret: str = ""
+    telegram_bot_token: SecretStr = SecretStr("")
 
     postgres_host: str = "localhost"
     postgres_port: int = 5432

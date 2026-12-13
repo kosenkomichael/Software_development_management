@@ -2,6 +2,7 @@
 import { onMounted, ref } from 'vue'
 import { useSessionStore } from '@/entities/session'
 import { BaseButton } from '@/shared/ui/button'
+import TelegramCodeInput from '@/shared/ui/telegram-code/TelegramCodeInput.vue'
 
 const session = useSessionStore()
 const status = ref<{ enabled: boolean; linked: boolean } | null>(null)
@@ -57,14 +58,14 @@ function confirmLink() {
         Подключить Telegram
       </BaseButton>
       <template v-else>
-        <p>Откройте бота, нажмите Start и введите полученный код.</p>
+        <p>Откройте бота, нажмите Start и введите 6 цифр из его сообщения.</p>
         <a :href="link" target="_blank" rel="noopener noreferrer">Открыть Telegram</a>
         <form class="telegram-connection__form" @submit.prevent="confirmLink">
           <label>
             Код привязки
-            <input v-model.trim="code" class="app-input" maxlength="12" autocomplete="off" required />
+            <TelegramCodeInput v-model="code" :disabled="pending" />
           </label>
-          <BaseButton type="submit" :disabled="pending || code.length !== 12">
+          <BaseButton type="submit" :disabled="pending || code.length !== 6">
             Подтвердить
           </BaseButton>
           <BaseButton type="button" variant="transparent" :disabled="pending" @click="createLink">

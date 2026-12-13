@@ -1,6 +1,6 @@
 from typing import Annotated
 
-from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, Request
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, Request, Response
 from sqlalchemy import Float, and_, cast, func, literal, or_, select, union_all
 from sqlalchemy.ext.asyncio import AsyncSession
 
@@ -21,6 +21,8 @@ from app.schemas.auth import (
     RefreshRequest,
     RegisterRequest,
     ResetPasswordRequest,
+    TelegramChallenge,
+    TelegramCodeRequest,
     TokenResponse,
     UserResponse,
 )
@@ -45,12 +47,24 @@ async def register(
     return UserResponse(id=str(user.id), email=user.email, is_active=user.is_active)
 
 
-@router.post("/login", response_model=TokenResponse)
+@router.post("/login", response_model=TokenResponse | TelegramChallenge)
 async def login(
     data: LoginRequest,
     svc: Annotated[AuthService, Depends(_service)],
+    response: Response,
+) -> TokenResponse | TelegramChallenge:
+    result = await svc.login(data)
+    if isinstance(result, TelegramChallenge):
+        response.status_code = 202
+    return result
+
+
+@router.post("/login/confirm", response_model=TokenResponse)
+async def confirm_login(
+    data: TelegramCodeRequest,
+    svc: Annotated[AuthService, Depends(_service)],
 ) -> TokenResponse:
-    return await svc.login(data)
+    return await svc.confirm_login(data)
 
 
 @router.post("/refresh", response_model=TokenResponse)
@@ -126,13 +140,26 @@ async def update_profile(
     )
 
 
-@router.post("/change-password", response_model=TokenResponse)
+@router.post("/change-password", response_model=TokenResponse | TelegramChallenge)
 async def change_password(
     data: ChangePasswordRequest,
     current_user: CurrentUser,
     svc: Annotated[AuthService, Depends(_service)],
+    response: Response,
+) -> TokenResponse | TelegramChallenge:
+    result = await svc.change_password(current_user.id, data.current_password, data.password)
+    if isinstance(result, TelegramChallenge):
+        response.status_code = 202
+    return result
+
+
+@router.post("/change-password/confirm", response_model=TokenResponse)
+async def confirm_password_change(
+    data: TelegramCodeRequest,
+    current_user: CurrentUser,
+    svc: Annotated[AuthService, Depends(_service)],
 ) -> TokenResponse:
-    return await svc.change_password(current_user.id, data.current_password, data.password)
+    return await svc.confirm_password_change(current_user.id, data)
 
 
 @router.get("/me/stats", response_model=AccountStatsResponse)

@@ -1,2 +1,2 @@
 export { useSessionStore } from './model/session.store'
-export type { SessionUser } from './api/session-api'
+export type { SessionUser, TelegramChallenge } from './api/session-api'

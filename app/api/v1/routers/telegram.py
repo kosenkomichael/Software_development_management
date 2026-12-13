@@ -12,6 +12,8 @@ from app.core.dependencies import CurrentUser, require_telegram_bot
 from app.db.redis import Redis, get_redis
 from app.db.session import get_session
 from app.models.user import User
+from app.schemas.auth import SixDigitCode
+from app.services.telegram_codes import consume_code, store_code
 
 router = APIRouter(prefix="/telegram", tags=["telegram"])
 RedisClient = Annotated[Redis, Depends(get_redis)]
@@ -25,11 +27,14 @@ class ClaimLink(BaseModel):
 
 
 class ConfirmLink(BaseModel):
-    code: str = Field(pattern=r"^[A-Za-z0-9_-]{12}$")
+    code: SixDigitCode
 
 
 def _enabled() -> bool:
-    return bool(settings.telegram_bot_username and settings.telegram_backend_secret)
+    return bool(
+        settings.telegram_bot_username and settings.telegram_backend_secret
+        and settings.telegram_bot_token.get_secret_value()
+    )
 
 
 @router.get("/link")
@@ -55,8 +60,9 @@ async def claim_link(data: ClaimLink, redis: RedisClient) -> dict[str, str]:
     user_id = await redis.getdel(f"tg:link:{data.token}")
     if user_id is None:
         raise HTTPException(status_code=410, detail="Telegram link expired")
-    code = token_urlsafe(9)
-    await redis.setex(f"tg:confirm:{user_id}:{code}", _LINK_TTL, str(data.telegram_user_id))
+    code = await store_code(
+        redis, f"tg:binding:{user_id}", {"telegram_id": str(data.telegram_user_id)}
+    )
     return {"code": code}
 
 
@@ -66,14 +72,12 @@ async def confirm_link(
 ) -> Response:
     if user.telegram_user_id is not None:
         raise HTTPException(status_code=409, detail="Telegram is already linked")
-    telegram_id = await redis.getdel(f"tg:confirm:{user.id}:{data.code}")
-    if telegram_id is None:
-        raise HTTPException(status_code=400, detail="Invalid Telegram confirmation code")
+    pending = await consume_code(redis, f"tg:binding:{user.id}", data.code)
     try:
         updated = await session.scalar(
             update(User)
             .where(User.id == user.id, User.telegram_user_id.is_(None))
-            .values(telegram_user_id=int(telegram_id))
+            .values(telegram_user_id=int(pending["telegram_id"]))
             .returning(User.id)
         )
         if updated is None:

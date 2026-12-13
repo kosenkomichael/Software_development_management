@@ -1,7 +1,9 @@
 import { computed, ref } from 'vue'
 import { defineStore } from 'pinia'
 import { apiRequest, ApiError, type ApiRequestOptions } from '@/shared/api'
-import { sessionApi, type Credentials, type SessionUser, type Tokens } from '../api/session-api'
+import {
+  sessionApi, type Credentials, type SessionUser, type TelegramChallenge, type Tokens,
+} from '../api/session-api'
 
 const storageKey = 'studyai.session'
 
@@ -94,18 +96,35 @@ export const useSessionStore = defineStore('session', () => {
     }
   }
 
-  async function login(credentials: Credentials, remember: boolean) {
+  async function establishSession(result: Tokens, remember: boolean) {
+    revision++
+    tokens = result
+    rememberSession = remember
+    persist()
+    user.value = await request<SessionUser>('/auth/me')
+  }
+
+  async function login(credentials: Credentials, remember: boolean): Promise<TelegramChallenge | null> {
     if (isPending.value || isInitializing.value)
       throw new Error('Дождитесь завершения текущего запроса.')
     isPending.value = true
     sessionError.value = ''
     try {
       const result = await sessionApi.login(credentials)
-      revision++
-      tokens = result
-      rememberSession = remember
-      persist()
-      user.value = await request<SessionUser>('/auth/me')
+      if ('challenge_id' in result) return result
+      await establishSession(result, remember)
+      return null
+    } finally {
+      isPending.value = false
+    }
+  }
+
+  async function confirmLogin(challengeId: string, code: string, remember: boolean) {
+    if (isPending.value || isInitializing.value)
+      throw new Error('Дождитесь завершения текущего запроса.')
+    isPending.value = true
+    try {
+      await establishSession(await sessionApi.confirmLogin(challengeId, code), remember)
     } finally {
       isPending.value = false
     }
@@ -153,19 +172,31 @@ export const useSessionStore = defineStore('session', () => {
     } finally { isPending.value = false }
   }
 
-  async function changePassword(currentPassword: string, password: string) {
-    if (isPending.value) return
+  async function changePasswordRequest(path: string, body: object): Promise<TelegramChallenge | null> {
+    if (isPending.value) throw new Error('Дождитесь завершения текущего запроса.')
     isPending.value = true
     const currentRevision = revision
     try {
-      const response = await request<Tokens>('/auth/change-password', {
-        method: 'POST', body: JSON.stringify({ current_password: currentPassword, password }),
+      const response = await request<Tokens | TelegramChallenge>(path, {
+        method: 'POST', body: JSON.stringify(body),
       })
       if (currentRevision !== revision) throw new Error('Сессия завершена. Войдите снова.')
+      if ('challenge_id' in response) return response
       revision++
       tokens = response
       persist()
+      return null
     } finally { isPending.value = false }
+  }
+
+  function changePassword(currentPassword: string, password: string) {
+    return changePasswordRequest('/auth/change-password', {
+      current_password: currentPassword, password,
+    })
+  }
+
+  function confirmPasswordChange(challengeId: string, code: string) {
+    return changePasswordRequest('/auth/change-password/confirm', { challenge_id: challengeId, code })
   }
 
   function initialize() {
@@ -217,11 +248,13 @@ export const useSessionStore = defineStore('session', () => {
     sessionError,
     isAuthenticated,
     login,
+    confirmLogin,
     register,
     logout,
     initialize,
     request,
     updateProfile,
     changePassword,
+    confirmPasswordChange,
   }
 })
