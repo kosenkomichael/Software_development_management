@@ -77,6 +77,8 @@ class AuthService:
             "uid": uid, "telegram_id": str(telegram_id),
             "cv": credential_version(user.hashed_password), "new_hash": new_hash,
         }
+        if purpose == "unlink":
+            payload["profile_version"] = user.updated_at.isoformat()
         # Release the account lock before calling Telegram.
         await self._session.commit()
         if not await self._redis.set(f"tg:code-cooldown:{purpose}:{uid}", "1", nx=True, ex=30):
@@ -93,6 +95,8 @@ class AuthService:
 
     @staticmethod
     def _challenge_key(purpose: str, challenge: str, uid: str) -> str:
+        if purpose == "unlink":
+            return f"tg:auth:unlink:{uid}:{challenge}"
         scope = uid if purpose == "password" else "login"
         return f"tg:auth:{scope}:{challenge}"
 
@@ -110,6 +114,20 @@ class AuthService:
             or payload["cv"] != credential_version(user.hashed_password)
         ):
             raise HTTPException(410, "Telegram code expired or used")
+
+    async def start_telegram_unlink(self, user_id: uuid.UUID) -> TelegramChallenge:
+        user = await self._locked_user(user_id)
+        return await self._start_telegram_challenge(user, "unlink", "Отвязка Telegram от StudyAI")
+
+    async def confirm_telegram_unlink(self, user_id: uuid.UUID, data: TelegramCodeRequest) -> None:
+        key = self._challenge_key("unlink", data.challenge_id, str(user_id))
+        payload = await consume_code(self._redis, key, data.code)
+        user = await self._locked_user(user_id)
+        self._validate_telegram_challenge(user, payload)
+        if payload["profile_version"] != user.updated_at.isoformat():
+            raise HTTPException(410, "Telegram code expired or used")
+        user.telegram_user_id = None
+        await self._session.commit()
 
     async def refresh(self, refresh_token: str) -> TokenResponse:
         payload = decode_refresh_token(refresh_token)

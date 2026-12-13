@@ -1,6 +1,7 @@
 import hmac
 import json
 import secrets
+from functools import lru_cache
 from http.client import HTTPSConnection, HTTPException as HTTPTransportError
 
 from fastapi import HTTPException
@@ -49,29 +50,46 @@ async def consume_code(redis: Redis, key: str, code: str) -> dict:
     return json.loads(result)
 
 
-def _deliver_code(telegram_id: int, code: str, action: str) -> None:
-    token = settings.telegram_bot_token.get_secret_value()
+def _telegram_request(token: str, method: str, payload: dict | None = None) -> dict:
     if not token:
         raise HTTPException(503, "Telegram code delivery unavailable")
     connection = HTTPSConnection("api.telegram.org", timeout=8)
     try:
-        body = json.dumps({
-            "chat_id": telegram_id,
-            "text": f"{action}\nКод: {code}\nДействует 5 минут. Никому не сообщайте код.",
-            "protect_content": True,
-        }).encode()
         connection.request(
-            "POST", f"/bot{token}/sendMessage", body,
+            "POST" if payload is not None else "GET",
+            f"/bot{token}/{method}",
+            json.dumps(payload).encode() if payload is not None else None,
             headers={"Content-Type": "application/json"},
         )
         with connection.getresponse() as response:
-            if response.status != 200 or not json.load(response).get("ok"):
+            result = json.load(response) if response.status == 200 else {}
+            if not result.get("ok"):
                 raise HTTPException(503, "Telegram code delivery unavailable")
-    except (HTTPTransportError, OSError, ValueError):
+            return result["result"]
+    except (HTTPTransportError, KeyError, OSError, ValueError):
         raise HTTPException(503, "Telegram code delivery unavailable") from None
     finally:
         connection.close()
 
 
 async def send_telegram_code(telegram_id: int, code: str, action: str) -> None:
-    await run_in_threadpool(_deliver_code, telegram_id, code, action)
+    await run_in_threadpool(_telegram_request, settings.telegram_bot_token.get_secret_value(), "sendMessage", {
+        "chat_id": telegram_id,
+        "text": f"{action}\nКод: {code}\nДействует 5 минут. Никому не сообщайте код.",
+        "protect_content": True,
+    })
+
+
+@lru_cache(maxsize=1)
+def _bot_username(token: str) -> str:
+    username = _telegram_request(token, "getMe").get("username")
+    if not isinstance(username, str) or not username:
+        raise HTTPException(503, "Telegram is unavailable")
+    return username
+
+
+async def telegram_bot_username() -> str:
+    configured = settings.telegram_bot_username
+    if configured:
+        return configured
+    return await run_in_threadpool(_bot_username, settings.telegram_bot_token.get_secret_value())
