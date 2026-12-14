@@ -168,14 +168,8 @@ onBeforeUnmount(() => {
       <MaterialActions
         v-if="material"
         :material="material"
-        @updated="
-          material = $event
-          library.upsert($event)
-        "
-        @deleted="
-          library.remove(material!.id)
-          router.push('/materials')
-        "
+        @updated="((material = $event), library.upsert($event))"
+        @deleted="(library.remove(material!.id), router.push('/materials'))"
       />
     </header>
     <p v-if="material?.source_author" class="text-3 muted">

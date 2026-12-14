@@ -1,7 +1,14 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { AlertCircle, BookOpen, ClipboardList, Download, RefreshCw } from 'lucide-vue-next'
+import {
+  AlertCircle,
+  BookOpen,
+  ClipboardList,
+  Download,
+  MoreHorizontal,
+  RefreshCw,
+} from 'lucide-vue-next'
 import { MaterialProgress } from '@/widgets/material-progress'
 import { NoteReader } from '@/features/read-notes'
 import { QuizPanel } from '@/features/take-quiz'
@@ -10,6 +17,7 @@ import { createMaterialApi, type Material } from '@/entities/material'
 import { useSessionStore } from '@/entities/session'
 import { BaseButton } from '@/shared/ui/button'
 import { GenerationWait, clearGenerationWait } from '@/shared/ui/generation-wait'
+
 const route = useRoute()
 const router = useRouter()
 const session = useSessionStore()
@@ -18,6 +26,13 @@ const api = createMaterialApi(session.request)
 const creating = computed(() => route.meta.creatingMaterial === true)
 const material = ref<Material | null>(null)
 const content = ref('')
+const noteReader = ref<InstanceType<typeof NoteReader>>()
+const actionsMenu = ref<HTMLDetailsElement>()
+function downloadNotes(format: 'markdown' | 'pdf') {
+  if (actionsMenu.value) actionsMenu.value.open = false
+  if (format === 'pdf') void noteReader.value?.downloadPdf()
+  else noteReader.value?.downloadMarkdown()
+}
 const loading = ref(true)
 const working = ref(false)
 const error = ref('')
@@ -163,7 +178,7 @@ onBeforeUnmount(() => {
       <GenerationWait :storage-key="waitKey" />
     </section>
     <template v-if="resultReady">
-      <p v-if="tab === 'notes'" class="notice text-3">
+      <p v-if="tab === 'notes'" class="notice text-3 material-page__ready">
         Конспект готов. Если захотите проверить знания, откройте вкладку «Тест» и нажмите «Создать
         тест».
       </p>
@@ -201,15 +216,46 @@ onBeforeUnmount(() => {
           >
             <RefreshCw />
           </button>
+          <details
+            ref="actionsMenu"
+            class="material-page__more"
+            @keydown.esc="actionsMenu && (actionsMenu.open = false)"
+          >
+            <summary class="icon-button" aria-label="Дополнительные действия">
+              <MoreHorizontal :size="22" />
+            </summary>
+            <div class="surface material-page__menu">
+              <button type="button" @click="downloadNotes('markdown')">
+                <Download :size="18" />Скачать Markdown
+              </button>
+              <button
+                type="button"
+                :disabled="noteReader?.pdfPending"
+                @click="downloadNotes('pdf')"
+              >
+                <Download :size="18" />{{ noteReader?.pdfPending ? 'Готовим PDF…' : 'Скачать PDF' }}
+              </button>
+            </div>
+          </details>
         </div>
       </div>
+      <p
+        v-if="noteReader?.pdfError"
+        class="notice text-4 material-page__download-error"
+        role="alert"
+      >
+        {{ noteReader.pdfError }}
+      </p>
       <NoteReader
+        ref="noteReader"
+        mobile-compact
         v-show="tab === 'notes'"
         :content="content"
         :filename="material?.original_filename"
         :material-id="String(route.params.id)"
       />
       <QuizPanel
+        mobile-compact
         v-if="quizVisited"
         v-show="tab === 'quiz'"
         :key="String(route.params.id)"
@@ -219,6 +265,10 @@ onBeforeUnmount(() => {
   </div>
 </template>
 <style scoped>
+.material-page__more,
+.material-page__download-error {
+  display: none;
+}
 .material-page__toolbar,
 .material-page__tabs,
 .material-page__tools {
@@ -250,12 +300,96 @@ onBeforeUnmount(() => {
   gap: 16px;
 }
 @media (max-width: 768px) {
-  .material-page__toolbar {
-    flex-wrap: wrap;
+  .material-page {
     gap: 12px;
   }
+  .material-page .page-heading {
+    overflow-wrap: anywhere;
+  }
+  .material-page__ready {
+    padding: 10px 12px;
+    font-size: 13px;
+    line-height: 1.45;
+  }
+  .material-page__toolbar {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
+  }
   .material-page__tabs {
-    flex-wrap: wrap;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+  .material-page__tab {
+    justify-content: center;
+    min-width: 0;
+    min-height: 44px;
+    padding: 8px;
+    gap: 8px;
+    font-size: 14px;
+  }
+  .material-page__tools {
+    gap: 8px;
+    min-width: 0;
+  }
+  .material-page__tools > a {
+    flex: 1;
+    min-width: 0;
+    min-height: 44px;
+    font-size: 13px;
+    gap: 8px;
+  }
+  .material-page__tools .icon-button {
+    width: 44px;
+    height: 44px;
+    border-radius: var(--radius-card);
+  }
+  .material-page__more {
+    display: block;
+    position: relative;
+    margin-left: auto;
+  }
+  .material-page__more summary {
+    list-style: none;
+    cursor: pointer;
+  }
+  .material-page__more summary::-webkit-details-marker {
+    display: none;
+  }
+  .material-page__menu {
+    position: absolute;
+    right: 0;
+    top: calc(100% + 4px);
+    z-index: 5;
+    width: 220px;
+    max-width: calc(100vw - 24px);
+    padding: 4px;
+    box-shadow: 0 8px 24px #0004;
+  }
+  .material-page__menu button {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    width: 100%;
+    min-height: 44px;
+    padding: 8px;
+    border: 0;
+    border-radius: var(--radius-card);
+    background: transparent;
+    color: var(--color-text-primary);
+    text-align: left;
+    font-size: 13px;
+  }
+  .material-page__menu button:hover {
+    background: var(--color-active);
+  }
+  .material-page__menu button:disabled {
+    opacity: 0.5;
+  }
+  .material-page__download-error {
+    display: block;
+    overflow-wrap: anywhere;
   }
 }
 </style>

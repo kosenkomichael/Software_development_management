@@ -24,6 +24,7 @@ import { ApiError } from '@/shared/api'
 import { BaseButton } from '@/shared/ui/button'
 import { GenerationWait, clearGenerationWait } from '@/shared/ui/generation-wait'
 const props = defineProps<{
+  mobileCompact?: boolean
   materialId: string
   publicQuizId?: string
   savedPublicAttemptId?: string
@@ -437,7 +438,11 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <section class="surface quiz-panel" :aria-busy="loading || submitting">
+  <section
+    class="surface quiz-panel"
+    :class="{ 'quiz-panel--mobile-compact': mobileCompact }"
+    :aria-busy="loading || submitting"
+  >
     <header class="section-heading">
       <h2 class="title-3 quiz-panel__heading">
         <ClipboardList :size="38" />{{ publicMode ? quiz?.title || 'Тест' : 'Тест' }}
@@ -839,6 +844,76 @@ onBeforeUnmount(() => {
   --score-color: var(--color-success);
 }
 @media (max-width: 768px) {
+  .quiz-panel.quiz-panel--mobile-compact {
+    gap: 16px;
+    padding: 12px 10px;
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+  .quiz-panel--mobile-compact > * {
+    min-width: 0;
+  }
+  .quiz-panel--mobile-compact .quiz-panel__heading {
+    gap: 8px;
+    flex: 1;
+  }
+  .quiz-panel--mobile-compact .quiz-panel__heading svg {
+    width: 28px;
+    height: 28px;
+    flex-shrink: 0;
+  }
+  .quiz-panel--mobile-compact .empty-state {
+    padding: 16px 0;
+    gap: 12px;
+  }
+  .quiz-panel--mobile-compact .notice {
+    padding: 10px;
+  }
+  .quiz-panel--mobile-compact .quiz-panel__options {
+    min-width: 0;
+    gap: 8px;
+  }
+  .quiz-panel--mobile-compact .quiz-panel__option {
+    min-height: 44px;
+    padding: 10px;
+    gap: 8px;
+    font-size: 14px;
+  }
+  .quiz-panel--mobile-compact .quiz-panel__numbers {
+    gap: 6px;
+  }
+  .quiz-panel--mobile-compact .quiz-panel__navigation {
+    align-items: stretch;
+    gap: 8px;
+  }
+  .quiz-panel--mobile-compact .quiz-panel__navigation-actions {
+    flex: 1 1 100%;
+    display: grid;
+    gap: 8px;
+  }
+  .quiz-panel--mobile-compact :deep(.base-button) {
+    min-width: 0;
+    min-height: 44px;
+    padding: 8px 12px;
+    gap: 8px;
+    font-size: 13px;
+  }
+  .quiz-panel--mobile-compact .quiz-panel__score {
+    padding: 12px;
+    gap: 12px;
+  }
+  .quiz-panel--mobile-compact .quiz-panel__score > div {
+    min-width: 0;
+  }
+  .quiz-panel--mobile-compact .quiz-panel__history {
+    padding-top: 16px;
+    gap: 12px;
+  }
+  .quiz-panel--mobile-compact .quiz-panel__attempt {
+    padding: 10px;
+    gap: 8px;
+  }
+
   .quiz-panel {
     padding: 20px 16px;
     min-height: 0;

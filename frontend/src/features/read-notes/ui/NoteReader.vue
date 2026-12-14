@@ -1,12 +1,13 @@
-﻿<script setup lang="ts">
+<script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, useId, watch } from 'vue'
-import { BookOpen, ChevronsLeft, Download } from 'lucide-vue-next'
+import { BookOpen, ChevronDown, ChevronsLeft, Download } from 'lucide-vue-next'
 import { BaseButton } from '@/shared/ui/button'
 import { useSessionStore } from '@/entities/session'
 import { createMaterialApi, createPublicMaterialApi } from '@/entities/material'
 import { renderNoteMarkdown } from '../model/render-note-markdown'
 import renderMathInElement from 'katex/contrib/auto-render'
 import 'katex/dist/katex.min.css'
+import MarkdownMathTools from '@/shared/ui/markdown-math/MarkdownMathTools.vue'
 
 const props = defineProps<{
   content: string
@@ -14,13 +15,21 @@ const props = defineProps<{
   materialId?: string
   publicMaterialId?: string
   detailed?: boolean
+  mobileCompact?: boolean
 }>()
 const api = createMaterialApi(useSessionStore().request)
 const publicApi = createPublicMaterialApi(useSessionStore().request)
 const imageMaterialId = computed(() => props.publicMaterialId ?? props.materialId)
 const prefix = `note-${useId().replace(/[^a-zA-Z0-9-]/g, '')}`
 const collapsed = ref(false)
+const mobileToc = ref<HTMLDetailsElement>()
+async function selectMobileHeading(id: string) {
+  if (mobileToc.value) mobileToc.value.open = false
+  await nextTick()
+  scrollToHeading(id)
+}
 const article = ref<HTMLElement>()
+const mathTools = ref<InstanceType<typeof MarkdownMathTools>>()
 const activeId = ref('')
 const images = ref<Record<number, string>>({})
 const imageErrors = ref<Record<number, string>>({})
@@ -160,6 +169,7 @@ watch(
         ],
         throwOnError: false,
       })
+    await mathTools.value?.refresh()
     bindHeadings()
   },
   { flush: 'post', immediate: true }
@@ -211,13 +221,38 @@ async function downloadPdf() {
     pdfPending.value = false
   }
 }
+defineExpose({ downloadMarkdown, downloadPdf, pdfPending, pdfError })
 </script>
 
 <template>
   <section
     class="surface note-reader"
-    :class="{ 'note-reader--detailed': detailed, 'note-reader--collapsed': collapsed }"
+    :class="{
+      'note-reader--mobile-compact': mobileCompact,
+      'note-reader--detailed': detailed,
+      'note-reader--collapsed': collapsed,
+    }"
   >
+    <details
+      v-if="mobileCompact && markdown.headings.length"
+      ref="mobileToc"
+      class="note-reader__mobile-toc"
+    >
+      <summary>Содержание <ChevronDown :size="18" aria-hidden="true" /></summary>
+      <nav aria-label="Содержание конспекта">
+        <button
+          v-for="heading in markdown.headings"
+          :key="heading.id"
+          type="button"
+          class="note-reader__chapter text-4"
+          :class="{ 'note-reader__chapter--active': activeId === heading.id }"
+          :aria-current="activeId === heading.id ? 'location' : undefined"
+          @click="selectMobileHeading(heading.id)"
+        >
+          {{ heading.title }}
+        </button>
+      </nav>
+    </details>
     <aside class="note-reader__navigation">
       <header class="note-reader__heading">
         <BookOpen v-if="!detailed && !collapsed" class="accent" :size="28" aria-hidden="true" />
@@ -278,10 +313,14 @@ async function downloadPdf() {
     >
       <div class="note-reader__markdown" v-html="markdown.html" />
     </article>
+    <MarkdownMathTools ref="mathTools" :root="article" />
   </section>
 </template>
 
 <style scoped>
+.note-reader__mobile-toc {
+  display: none;
+}
 .note-reader {
   display: flex;
   align-items: stretch;
@@ -551,6 +590,64 @@ async function downloadPdf() {
   }
 }
 @media (max-width: 768px) {
+  .note-reader--mobile-compact {
+    min-width: 0;
+    width: 100%;
+  }
+  .note-reader--mobile-compact .note-reader__navigation {
+    display: none;
+  }
+  .note-reader__mobile-toc {
+    display: block;
+    min-width: 0;
+    padding: 0 10px;
+  }
+  .note-reader__mobile-toc summary {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    min-height: 44px;
+    gap: 8px;
+    cursor: pointer;
+    font-size: 14px;
+    list-style: none;
+  }
+  .note-reader__mobile-toc summary::-webkit-details-marker {
+    display: none;
+  }
+  .note-reader__mobile-toc[open] summary svg {
+    transform: rotate(180deg);
+  }
+  .note-reader__mobile-toc nav {
+    flex-direction: column;
+    overflow-x: visible;
+  }
+  .note-reader__mobile-toc .note-reader__chapter {
+    padding: 8px;
+    overflow-wrap: anywhere;
+  }
+  .note-reader--mobile-compact .note-reader__content {
+    padding: 12px 10px;
+    width: 100%;
+  }
+  .note-reader--mobile-compact .note-reader__markdown {
+    line-height: 1.65;
+  }
+  .note-reader--mobile-compact .note-reader__markdown :deep(h2),
+  .note-reader--mobile-compact .note-reader__markdown :deep(h3) {
+    margin: 20px 0 12px;
+  }
+  .note-reader--mobile-compact .note-reader__markdown :deep(blockquote),
+  .note-reader--mobile-compact .note-reader__markdown :deep(pre) {
+    margin: 12px 0;
+    padding: 12px;
+  }
+  .note-reader--mobile-compact .note-reader__markdown :deep(.katex-display) {
+    overflow-x: auto;
+    overflow-y: hidden;
+    max-width: 100%;
+  }
+
   .note-reader__heading .icon-button {
     width: 44px;
     height: 44px;

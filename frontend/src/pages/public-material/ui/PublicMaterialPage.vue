@@ -137,10 +137,7 @@ onBeforeUnmount(() => controller.abort())
         <BaseButton
           :variant="tab === 'quiz' ? 'yellow' : 'transparent'"
           :aria-pressed="tab === 'quiz'"
-          @click="
-            tab = 'quiz'
-            quizVisited = true
-          "
+          @click="((tab = 'quiz'), (quizVisited = true))"
           >Тест</BaseButton
         >
         <BaseButton

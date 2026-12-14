@@ -6,6 +6,7 @@ import { BaseModal } from '@/shared/ui/modal'
 import { BaseButton } from '@/shared/ui/button'
 import { designAssets } from '@/shared/assets'
 import ChangePasswordModal from './ChangePasswordModal.vue'
+
 const props = defineProps<{ open: boolean }>()
 const emit = defineEmits<{ close: [] }>()
 const session = useSessionStore()
@@ -135,8 +136,8 @@ watch(
     :open="open && passwordOpen"
     @close="passwordOpen = false"
     @changed="
-      passwordOpen = false
-      notice = 'Пароль изменён. На других устройствах нужно войти заново.'
+      ((passwordOpen = false),
+      (notice = 'Пароль изменён. На других устройствах нужно войти заново.'))
     "
   />
 </template>

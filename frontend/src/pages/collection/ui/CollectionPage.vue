@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { onBeforeUnmount, onMounted, ref } from 'vue'
+import { RefreshCw } from 'lucide-vue-next'
 import {
   createPublicQuizApi,
   createPublicMaterialApi,
@@ -74,21 +75,34 @@ onBeforeUnmount(() => controller.abort())
       <p class="text-1 muted">Лекции, конспекты и тесты, которыми поделились другие пользователи</p>
     </header>
     <div class="community__tabs">
+      <div class="community__filters" role="group" aria-label="Раздел сообщества">
+        <BaseButton
+          :variant="tab === 'quizzes' ? 'yellow' : 'transparent'"
+          :aria-pressed="tab === 'quizzes'"
+          @click="changeTab('quizzes')"
+        >
+          <span class="community__tab-label--desktop">Учебные материалы</span>
+          <span class="community__tab-label--mobile">Материалы</span>
+        </BaseButton>
+        <BaseButton
+          :variant="tab === 'history' ? 'yellow' : 'transparent'"
+          :aria-pressed="tab === 'history'"
+          @click="changeTab('history')"
+        >
+          <span class="community__tab-label--desktop">Мои прохождения</span>
+          <span class="community__tab-label--mobile">Прохождения</span>
+        </BaseButton>
+      </div>
       <BaseButton
-        :variant="tab === 'quizzes' ? 'yellow' : 'transparent'"
-        :aria-pressed="tab === 'quizzes'"
-        @click="changeTab('quizzes')"
-        >Учебные материалы</BaseButton
+        class="community__refresh"
+        variant="transparent"
+        :disabled="loading"
+        aria-label="Обновить"
+        @click="load(true)"
       >
-      <BaseButton
-        :variant="tab === 'history' ? 'yellow' : 'transparent'"
-        :aria-pressed="tab === 'history'"
-        @click="changeTab('history')"
-        >Мои прохождения</BaseButton
-      >
-      <BaseButton variant="transparent" :disabled="loading" @click="load(true)"
-        >Обновить</BaseButton
-      >
+        <RefreshCw class="community__refresh-icon" :size="20" aria-hidden="true" />
+        <span class="community__refresh-label">Обновить</span>
+      </BaseButton>
     </div>
     <p v-if="error" class="notice text-3 danger" role="alert">{{ error }}</p>
     <p v-if="loading" class="text-3 muted" role="status">Загружаем…</p>
@@ -156,6 +170,13 @@ onBeforeUnmount(() => controller.abort())
   flex-wrap: wrap;
   gap: 12px;
 }
+.community__filters {
+  display: contents;
+}
+.community__refresh-icon,
+.community__tab-label--mobile {
+  display: none;
+}
 .community__grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr));
@@ -167,5 +188,52 @@ onBeforeUnmount(() => controller.abort())
   flex-direction: column;
   gap: 16px;
   overflow-wrap: anywhere;
+}
+@media (max-width: 768px) {
+  .community__tabs {
+    flex-wrap: nowrap;
+    align-items: center;
+    gap: 8px;
+  }
+  .community__filters {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    flex: 1;
+    min-width: 0;
+    gap: 8px;
+  }
+  .community__filters > .base-button,
+  .community__refresh {
+    min-width: 0;
+    min-height: 44px;
+    height: 44px;
+    padding: 4px 8px;
+    font-size: 13px;
+    line-height: 16px;
+    border-radius: 15px;
+  }
+  .community__filters > .base-button {
+    white-space: nowrap;
+  }
+  .community__filters > .base-button--transparent {
+    background: var(--color-panel);
+    border-color: var(--color-panel-border);
+    color: var(--color-text-secondary);
+  }
+  .community__refresh {
+    flex: 0 0 44px;
+    width: 44px;
+    padding: 0;
+  }
+  .community__refresh-icon {
+    display: block;
+  }
+  .community__tab-label--mobile {
+    display: inline;
+  }
+  .community__refresh-label,
+  .community__tab-label--desktop {
+    display: none;
+  }
 }
 </style>
