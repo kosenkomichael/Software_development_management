@@ -8,7 +8,9 @@ import TelegramCodeInput from '@/shared/ui/telegram-code/TelegramCodeInput.vue'
 const props = defineProps<{ open: boolean }>()
 const emit = defineEmits<{ close: []; changed: [] }>()
 const session = useSessionStore()
-function close() { if (!session.isPending) emit('close') }
+function close() {
+  if (!session.isPending) emit('close')
+}
 const form = reactive({ current: '', password: '', confirmation: '' })
 const error = ref('')
 const challenge = ref<TelegramChallenge | null>(null)
@@ -41,10 +43,14 @@ async function save() {
       await session.confirmPasswordChange(challenge.value.challenge_id, code.value)
     } else {
       challenge.value = await session.changePassword(form.current, form.password)
-      form.current = ''; form.password = ''; form.confirmation = ''
+      form.current = ''
+      form.password = ''
+      form.confirmation = ''
       if (challenge.value) return
     }
-    form.current = ''; form.password = ''; form.confirmation = ''
+    form.current = ''
+    form.password = ''
+    form.confirmation = ''
     emit('changed')
   } catch (reason) {
     if (reason instanceof ApiError && reason.status === 410) challenge.value = null
@@ -62,44 +68,48 @@ async function save() {
         <TelegramCodeInput v-model="code" :disabled="session.isPending" autofocus />
       </label>
       <template v-else>
-      <label class="app-field text-2"
-        >Введите старый пароль<input
-          v-model="form.current"
-          data-modal-autofocus
-          class="app-input text-1"
-          type="password"
-          autocomplete="current-password"
-          required
-          maxlength="128"
-          :disabled="session.isPending"
-          @blur="form.current && validate()" /></label
-      ><label class="app-field text-2"
-        >Введите новый пароль<input
-          v-model="form.password"
-          class="app-input text-1"
-          type="password"
-          autocomplete="new-password"
-          required
-          maxlength="128"
-          :disabled="session.isPending"
-          @blur="form.password && validate()" /></label
-      ><label class="app-field text-2"
-        >Повторите новый пароль<input
-          v-model="form.confirmation"
-          class="app-input text-1"
-          type="password"
-          autocomplete="new-password"
-          required
-          maxlength="128"
-          :disabled="session.isPending"
-          @blur="form.confirmation && validate()"
-      /></label>
+        <label class="app-field text-2"
+          >Введите старый пароль<input
+            v-model="form.current"
+            data-modal-autofocus
+            class="app-input text-1"
+            type="password"
+            autocomplete="current-password"
+            required
+            maxlength="128"
+            :disabled="session.isPending"
+            @blur="form.current && validate()" /></label
+        ><label class="app-field text-2"
+          >Введите новый пароль<input
+            v-model="form.password"
+            class="app-input text-1"
+            type="password"
+            autocomplete="new-password"
+            required
+            maxlength="128"
+            :disabled="session.isPending"
+            @blur="form.password && validate()" /></label
+        ><label class="app-field text-2"
+          >Повторите новый пароль<input
+            v-model="form.confirmation"
+            class="app-input text-1"
+            type="password"
+            autocomplete="new-password"
+            required
+            maxlength="128"
+            :disabled="session.isPending"
+            @blur="form.confirmation && validate()"
+        /></label>
       </template>
       <p v-if="error" class="text-3 danger" role="alert">{{ error }}</p>
       <p class="notice text-3">После смены пароля другие устройства выйдут из аккаунта.</p>
       <div class="password-modal__actions">
-        <BaseButton variant="transparent" :disabled="session.isPending" @click="close">Отмена</BaseButton
-        ><BaseButton type="submit" :loading="session.isPending" :disabled="!!challenge && code.length !== 6"
+        <BaseButton variant="transparent" :disabled="session.isPending" @click="close"
+          >Отмена</BaseButton
+        ><BaseButton
+          type="submit"
+          :loading="session.isPending"
+          :disabled="!!challenge && code.length !== 6"
           >{{ challenge ? 'Подтвердить смену пароля' : 'Сохранить' }}</BaseButton
         >
       </div>

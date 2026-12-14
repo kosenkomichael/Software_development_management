@@ -42,7 +42,9 @@ export function createMaterialApi(request: AuthorizedRequest) {
     attempts: (id: string, page = 1, signal?: AbortSignal) =>
       request<QuizAttemptList>(`${path(id)}/quiz/attempts?page=${page}`, { signal }),
     attempt: (id: string, attemptId: string, signal?: AbortSignal) =>
-      request<QuizAttemptDetail>(`${path(id)}/quiz/attempts/${encodeURIComponent(attemptId)}`, { signal }),
+      request<QuizAttemptDetail>(`${path(id)}/quiz/attempts/${encodeURIComponent(attemptId)}`, {
+        signal,
+      }),
     submit: (id: string, answers: SubmittedAnswer[], quizId: string) =>
       request<QuizResult>(`${path(id)}/quiz/submit`, {
         method: 'POST',

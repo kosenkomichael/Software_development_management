@@ -17,7 +17,9 @@ const steps = ['Загрузка', 'Обработка', 'Результат']
       <span
         class="material-progress__number title-4"
         :class="{ 'material-progress__number--active': step === index + 1 }"
-        :style="step !== index + 1 ? { backgroundImage: `url(${designAssets.stepInactive})` } : undefined"
+        :style="
+          step !== index + 1 ? { backgroundImage: `url(${designAssets.stepInactive})` } : undefined
+        "
         >{{ index + 1 }}</span
       ><span class="text-1" :class="{ accent: step === index + 1 }">{{ label }}</span
       ><img

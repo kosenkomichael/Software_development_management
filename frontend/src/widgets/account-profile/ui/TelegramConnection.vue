@@ -27,9 +27,11 @@ async function run(action: () => Promise<void>) {
   }
 }
 
-onMounted(() => run(async () => {
-  status.value = await session.request('/telegram/link')
-}))
+onMounted(() =>
+  run(async () => {
+    status.value = await session.request('/telegram/link')
+  })
+)
 
 function createLink() {
   return run(async () => {
@@ -88,15 +90,26 @@ function confirmLink() {
 </script>
 
 <template>
-  <section v-if="status?.enabled || status?.linked || error || unlinked" class="surface telegram-connection">
+  <section
+    v-if="status?.enabled || status?.linked || error || unlinked"
+    class="surface telegram-connection"
+  >
     <h2 class="title-4">Telegram</h2>
     <template v-if="status?.linked">
       <p role="status">Telegram подключён.</p>
-      <BaseButton v-if="!unlinkChallenge" variant="transparent" :disabled="pending" @click="startUnlink">
+      <BaseButton
+        v-if="!unlinkChallenge"
+        variant="transparent"
+        :disabled="pending"
+        @click="startUnlink"
+      >
         Отвязать Telegram
       </BaseButton>
       <template v-else>
-        <p>После отвязки бот потеряет доступ к библиотеке, а вход и смена пароля больше не будут требовать кода из Telegram.</p>
+        <p>
+          После отвязки бот потеряет доступ к библиотеке, а вход и смена пароля больше не будут
+          требовать кода из Telegram.
+        </p>
         <form class="telegram-connection__form" @submit.prevent="confirmUnlink">
           <label>
             Код отвязки из Telegram

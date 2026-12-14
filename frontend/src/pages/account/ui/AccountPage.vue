@@ -2,9 +2,7 @@
 import { computed } from 'vue'
 import { useRouter } from 'vue-router'
 import { LogOut } from 'lucide-vue-next'
-
 import { Profile, Stats, Overview } from '@/widgets/account-profile'
-
 import { useSessionStore } from '@/entities/session'
 import { BaseButton } from '@/shared/ui/button'
 

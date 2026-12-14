@@ -64,9 +64,8 @@ export function renderNoteMarkdown(source: string, options: RenderOptions) {
   const { protectedSource, store } = protectMath(source)
   const renderer = new Renderer()
   renderer.heading = function ({ tokens, depth }) {
-    const title = plainText(tokens).replace(
-      PLACEHOLDER_RE,
-      (_, i: string) => (store[Number(i)] ?? '').replace(/^\$+|\$+$/g, '')
+    const title = plainText(tokens).replace(PLACEHOLDER_RE, (_, i: string) =>
+      (store[Number(i)] ?? '').replace(/^\$+|\$+$/g, '')
     )
     const slug =
       title

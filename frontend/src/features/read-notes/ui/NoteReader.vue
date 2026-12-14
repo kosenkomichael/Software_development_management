@@ -203,9 +203,10 @@ async function downloadPdf() {
       : await api.notesPdf(imageMaterialId.value, signal)
     saveDownload(pdf, `${title}.pdf`)
   } catch (error) {
-    pdfError.value = error instanceof Error && error.name !== 'AbortError'
-      ? error.message
-      : 'Не удалось скачать PDF. Попробуйте ещё раз.'
+    pdfError.value =
+      error instanceof Error && error.name !== 'AbortError'
+        ? error.message
+        : 'Не удалось скачать PDF. Попробуйте ещё раз.'
   } finally {
     pdfPending.value = false
   }
@@ -262,7 +263,8 @@ async function downloadPdf() {
         variant="transparent"
         :loading="pdfPending"
         @click="downloadPdf"
-      ><template #icon-left><Download /></template>Скачать PDF</BaseButton>
+        ><template #icon-left><Download /></template>Скачать PDF</BaseButton
+      >
       <p v-if="!collapsed && pdfError" class="text-4" role="alert">{{ pdfError }}</p>
     </aside>
     <article

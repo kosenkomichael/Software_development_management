@@ -17,15 +17,24 @@ const currentPassword = ref('')
 const error = ref('')
 const notice = ref('')
 const emailChanged = computed(() => email.value.trim().toLowerCase() !== session.user?.email)
-function close() { if (!session.isPending) emit('close') }
+function close() {
+  if (!session.isPending) emit('close')
+}
 async function save() {
   if (session.isPending) return
   error.value = ''
   try {
-    await session.updateProfile({ first_name: firstName.value.trim(), last_name: lastName.value.trim(), email: email.value.trim(), ...(emailChanged.value ? { current_password: currentPassword.value } : {}) })
+    await session.updateProfile({
+      first_name: firstName.value.trim(),
+      last_name: lastName.value.trim(),
+      email: email.value.trim(),
+      ...(emailChanged.value ? { current_password: currentPassword.value } : {}),
+    })
     currentPassword.value = ''
     emit('close')
-  } catch (reason) { error.value = reason instanceof Error ? reason.message : 'Не удалось сохранить профиль.' }
+  } catch (reason) {
+    error.value = reason instanceof Error ? reason.message : 'Не удалось сохранить профиль.'
+  }
 }
 watch(
   () => props.open,
@@ -62,49 +71,74 @@ watch(
               data-modal-autofocus
               name="family-name"
               autocomplete="family-name"
-              maxlength="100" :disabled="session.isPending" placeholder="Фамилия" /></label
+              maxlength="100"
+              :disabled="session.isPending"
+              placeholder="Фамилия" /></label
           ><label class="app-field text-2"
             >Имя<input
               v-model="firstName"
               class="app-input text-1"
               name="given-name"
               autocomplete="given-name"
-              maxlength="100" :disabled="session.isPending" placeholder="Имя" /></label
+              maxlength="100"
+              :disabled="session.isPending"
+              placeholder="Имя" /></label
           ><label class="app-field text-2"
             >Email<input
               v-model="email"
               class="app-input text-1"
               type="email"
               autocomplete="email"
-              maxlength="254" required :disabled="session.isPending" placeholder="Email"
+              maxlength="254"
+              required
+              :disabled="session.isPending"
+              placeholder="Email"
           /></label>
           <div class="app-field text-2">
             <span>Пароль</span
             ><button
               class="app-input profile-editor__password text-1"
               type="button"
-              :disabled="session.isPending" @click="passwordOpen = true"
+              :disabled="session.isPending"
+              @click="passwordOpen = true"
             >
               <span aria-hidden="true">********************</span
               ><span class="sr-only">Открыть смену пароля</span><Pencil :size="28" />
             </button>
           </div>
         </div>
-        <label v-if="emailChanged" class="app-field text-2">Текущий пароль для смены email
-          <input v-model="currentPassword" type="password" class="app-input" autocomplete="current-password" maxlength="128" required :disabled="session.isPending" />
+        <label v-if="emailChanged" class="app-field text-2"
+          >Текущий пароль для смены email
+          <input
+            v-model="currentPassword"
+            type="password"
+            class="app-input"
+            autocomplete="current-password"
+            maxlength="128"
+            required
+            :disabled="session.isPending"
+          />
         </label>
-        <p v-if="emailChanged" class="notice text-3">После смены email другие устройства выйдут из аккаунта.</p>
+        <p v-if="emailChanged" class="notice text-3">
+          После смены email другие устройства выйдут из аккаунта.
+        </p>
         <p v-if="error" class="text-3 danger" role="alert">{{ error }}</p>
         <p v-if="notice" class="notice text-3" role="status">{{ notice }}</p>
         <div class="profile-editor__actions">
-          <BaseButton variant="transparent" :disabled="session.isPending" @click="close">Отмена</BaseButton
-          ><BaseButton type="submit" :loading="session.isPending"
-            >Сохранить</BaseButton
-          >
+          <BaseButton variant="transparent" :disabled="session.isPending" @click="close"
+            >Отмена</BaseButton
+          ><BaseButton type="submit" :loading="session.isPending">Сохранить</BaseButton>
         </div>
       </form>
     </div></BaseModal
-  ><ChangePasswordModal :open="open && passwordOpen" @close="passwordOpen = false" @changed="passwordOpen = false; notice = 'Пароль изменён. На других устройствах нужно войти заново.'" />
+  ><ChangePasswordModal
+    :open="open && passwordOpen"
+    @close="passwordOpen = false"
+    @changed="
+      passwordOpen = false
+      notice = 'Пароль изменён. На других устройствах нужно войти заново.'
+    "
+  />
 </template>
 <style scoped>
 .profile-editor {

@@ -10,7 +10,9 @@ import { BaseModal } from '@/shared/ui/modal'
 import { designAssets } from '@/shared/assets'
 const props = withDefaults(defineProps<{ favoritesOnly?: boolean }>(), { favoritesOnly: false })
 const router = useRouter()
-const sourceItems = computed(() => library.items.filter((item) => !props.favoritesOnly || item.is_favorite))
+const sourceItems = computed(() =>
+  library.items.filter((item) => !props.favoritesOnly || item.is_favorite)
+)
 const library = useMaterialLibraryStore()
 const filter = ref('all')
 const order = ref('new')
@@ -28,7 +30,11 @@ const filters = computed(() => [
     label: 'Конспекты',
     count: sourceItems.value.filter((item) => item.status === 'done').length,
   },
-  { id: 'quiz', label: 'Тесты', count: sourceItems.value.filter((item) => library.quizReady[item.id]).length },
+  {
+    id: 'quiz',
+    label: 'Тесты',
+    count: sourceItems.value.filter((item) => library.quizReady[item.id]).length,
+  },
 ])
 const visible = computed(() =>
   sourceItems.value
@@ -64,7 +70,13 @@ function open(item: Material, tab?: string) {
     <header class="materials-page__header">
       <div class="page-heading">
         <h1 class="title-1">{{ favoritesOnly ? 'Избранное' : 'Мои материалы' }}</h1>
-        <p class="text-1 muted">{{ favoritesOnly ? 'Материалы, которые вы добавили в избранное' : 'Все загруженные лекции, конспекты и тесты в одном месте' }}</p>
+        <p class="text-1 muted">
+          {{
+            favoritesOnly
+              ? 'Материалы, которые вы добавили в избранное'
+              : 'Все загруженные лекции, конспекты и тесты в одном месте'
+          }}
+        </p>
       </div>
       <div
         class="materials-page__quantity"
@@ -133,14 +145,22 @@ function open(item: Material, tab?: string) {
       <h2 class="title-4">
         {{
           filter === 'all'
-            ? favoritesOnly ? 'В избранном пока пусто' : 'Здесь будут ваши материалы'
+            ? favoritesOnly
+              ? 'В избранном пока пусто'
+              : 'Здесь будут ваши материалы'
             : 'Таких материалов пока нет'
         }}
       </h2>
       <p class="text-3 muted">
-        {{ favoritesOnly ? 'Нажмите «В избранное» в меню нужного материала.' : 'Загрузите первую лекцию, чтобы получить конспект и проверить знания.' }}
+        {{
+          favoritesOnly
+            ? 'Нажмите «В избранное» в меню нужного материала.'
+            : 'Загрузите первую лекцию, чтобы получить конспект и проверить знания.'
+        }}
       </p>
-      <BaseButton @click="router.push(favoritesOnly ? '/materials' : '/materials/new')">{{ favoritesOnly ? 'Мои материалы' : 'Добавить материал' }}</BaseButton>
+      <BaseButton @click="router.push(favoritesOnly ? '/materials' : '/materials/new')">{{
+        favoritesOnly ? 'Мои материалы' : 'Добавить материал'
+      }}</BaseButton>
     </div>
     <div
       v-else
@@ -163,7 +183,12 @@ function open(item: Material, tab?: string) {
           {{ materialStatusLabel[selected.status] }} ·
           {{ new Date(selected.created_at).toLocaleDateString('ru-RU') }}
         </p>
-        <MaterialActions :key="selected.id" :material="selected" @updated="library.upsert($event); selected = $event" @deleted="library.remove(selected!.id); selected = null" />
+        <MaterialActions
+          :key="selected.id"
+          :material="selected"
+          @updated="(library.upsert($event), (selected = $event))"
+          @deleted="(library.remove(selected!.id), (selected = null))"
+        />
         <BaseButton @click="openSelected">Открыть материал</BaseButton>
       </div></BaseModal
     >

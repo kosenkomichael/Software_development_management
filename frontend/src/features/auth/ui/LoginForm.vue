@@ -231,9 +231,16 @@ function cancelChallenge() {
         :loading="session.isPending"
         :disabled="session.isInitializing || (!!challenge && code.length !== 6)"
         full-width
-        >{{ challenge ? 'Подтвердить вход' : mode === 'register' ? 'Зарегистрироваться' : 'Войти' }}</BaseButton
+        >{{
+          challenge ? 'Подтвердить вход' : mode === 'register' ? 'Зарегистрироваться' : 'Войти'
+        }}</BaseButton
       >
-      <BaseButton v-if="challenge" variant="transparent" :disabled="session.isPending" @click="cancelChallenge">
+      <BaseButton
+        v-if="challenge"
+        variant="transparent"
+        :disabled="session.isPending"
+        @click="cancelChallenge"
+      >
         Назад
       </BaseButton>
     </div>

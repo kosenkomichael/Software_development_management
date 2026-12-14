@@ -55,7 +55,7 @@ const date = computed(() =>
 )
 const quizCount = computed(() => quiz.value?.questions.length)
 const quizGenerating = computed(
-  () => quizStatus.value?.status === 'processing' && (!!quizStatus.value.quiz_id)
+  () => quizStatus.value?.status === 'processing' && !!quizStatus.value.quiz_id
 )
 let controller = new AbortController()
 let timer: ReturnType<typeof setTimeout> | undefined
@@ -101,7 +101,7 @@ async function load() {
     if (notes.status === 'failed') error.value = 'Обработка конспекта завершилась ошибкой.'
     const inProgress =
       ['uploaded', 'processing'].includes(notes.status) ||
-      (test.status === 'processing' && (!!test.quiz_id))
+      (test.status === 'processing' && !!test.quiz_id)
     if (inProgress && Date.now() < deadline) timer = setTimeout(() => void load(), 4000)
     else if (inProgress)
       error.value = 'Обработка занимает больше времени. Обновите статус немного позже.'
@@ -165,9 +165,22 @@ onBeforeUnmount(() => {
           ><span v-if="material"><FileText :size="17" />{{ formatSize(material.size_bytes) }}</span>
         </div>
       </div>
-      <MaterialActions v-if="material" :material="material" @updated="material = $event; library.upsert($event)" @deleted="library.remove(material!.id); router.push('/materials')" />
+      <MaterialActions
+        v-if="material"
+        :material="material"
+        @updated="
+          material = $event
+          library.upsert($event)
+        "
+        @deleted="
+          library.remove(material!.id)
+          router.push('/materials')
+        "
+      />
     </header>
-    <p v-if="material?.source_author" class="text-3 muted">Копия материала автора: {{ material.source_author }}</p>
+    <p v-if="material?.source_author" class="text-3 muted">
+      Копия материала автора: {{ material.source_author }}
+    </p>
     <nav class="material-detail__tabs" aria-label="Разделы материала">
       <button
         v-for="item in [
