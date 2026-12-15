@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { onBeforeUnmount, ref, watch } from 'vue'
+import { ArrowLeft, Download } from 'lucide-vue-next'
 import { useRoute, useRouter } from 'vue-router'
 import {
   createPublicMaterialApi,
@@ -103,8 +104,11 @@ async function download() {
 onBeforeUnmount(() => controller.abort())
 </script>
 <template>
-  <div class="workspace-page">
-    <RouterLink class="text-link text-3" to="/community">Вернуться в сообщество</RouterLink>
+  <div class="workspace-page public-material">
+    <RouterLink class="text-link text-3 public-material__back" to="/community"
+      ><ArrowLeft class="public-material__mobile" :size="20" aria-hidden="true" />Вернуться в
+      сообщество</RouterLink
+    >
     <p v-if="loading" class="text-3 muted" role="status">Загружаем материал…</p>
     <p v-if="error" class="notice text-3 danger" role="alert">{{ error }}</p>
     <template v-if="material">
@@ -118,16 +122,27 @@ onBeforeUnmount(() => controller.abort())
         </p>
       </header>
       <div class="public-material__actions">
-        <BaseButton :loading="importing" @click="save">Сохранить в мою библиотеку</BaseButton>
-        <BaseButton variant="transparent" :loading="downloading" @click="download"
-          >Скачать лекцию</BaseButton
+        <BaseButton class="public-material__save" :loading="importing" @click="save"
+          ><span class="public-material__desktop">Сохранить в мою библиотеку</span
+          ><span class="public-material__mobile">В библиотеку</span></BaseButton
+        >
+        <BaseButton
+          class="public-material__download"
+          variant="transparent"
+          :loading="downloading"
+          aria-label="Скачать лекцию"
+          @click="download"
+          ><Download class="public-material__mobile" :size="20" aria-hidden="true" /><span
+            class="public-material__desktop"
+            >Скачать лекцию</span
+          ></BaseButton
         >
       </div>
-      <p class="text-3 muted">
+      <p class="text-3 muted public-material__hint">
         В библиотеке будет ваша независимая копия лекции, конспекта и готового теста. Результаты
         других пользователей не копируются.
       </p>
-      <div class="public-material__actions" aria-label="Разделы материала">
+      <div class="public-material__actions public-material__tabs" aria-label="Разделы материала">
         <BaseButton
           :variant="tab === 'notes' ? 'yellow' : 'transparent'"
           :aria-pressed="tab === 'notes'"
@@ -155,6 +170,7 @@ onBeforeUnmount(() => controller.abort())
         :public-material-id="material.id"
       />
       <QuizPanel
+        mobile-compact
         v-if="quizVisited && material.quiz_id"
         v-show="tab === 'quiz'"
         :key="material.quiz_id"
@@ -179,6 +195,9 @@ onBeforeUnmount(() => controller.abort())
   </div>
 </template>
 <style scoped>
+.public-material__mobile {
+  display: none;
+}
 .public-material__ranking {
   padding: 24px;
 }
@@ -186,5 +205,75 @@ onBeforeUnmount(() => controller.abort())
   display: flex;
   flex-wrap: wrap;
   gap: 16px;
+}
+@media (max-width: 768px) {
+  .public-material {
+    gap: 12px;
+    min-width: 0;
+  }
+  .public-material__mobile {
+    display: inline-flex;
+  }
+  .public-material__desktop {
+    display: none;
+  }
+  .public-material__back {
+    align-self: flex-start;
+    font-size: 14px;
+    color: var(--color-text-secondary);
+    gap: 8px;
+  }
+  .public-material .page-heading {
+    gap: 6px;
+    margin-bottom: 0;
+    overflow-wrap: anywhere;
+  }
+  .public-material .page-heading h1 {
+    font-size: 20px;
+    line-height: 1.35;
+  }
+  .public-material .page-heading p {
+    font-size: 13px;
+  }
+  .public-material__hint {
+    font-size: 12px;
+    line-height: 1.5;
+  }
+  .public-material__actions {
+    flex-wrap: nowrap;
+    gap: 8px;
+    min-width: 0;
+  }
+  .public-material__actions > .base-button {
+    min-width: 0;
+    min-height: 44px;
+    height: 44px;
+    padding: 0 8px;
+    font-size: 13px;
+    border-radius: var(--radius-card);
+    gap: 8px;
+  }
+  .public-material__save {
+    flex: 1;
+  }
+  .public-material__download {
+    flex: 0 0 44px;
+    width: 44px;
+  }
+  .public-material__download[aria-busy='true'] :deep(.base-button__label) {
+    display: none;
+  }
+  .public-material__tabs > .base-button {
+    flex: 1 1 0;
+  }
+  .public-material__tabs > .base-button--transparent {
+    background: var(--color-panel);
+    border-color: var(--color-panel-border);
+    color: var(--color-text-secondary);
+  }
+  .public-material__ranking {
+    min-width: 0;
+    padding: 12px 10px;
+  }
 }
 </style>

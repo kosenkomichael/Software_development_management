@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { onBeforeUnmount, ref, watch } from 'vue'
+import { RefreshCw } from 'lucide-vue-next'
 import { createPublicQuizApi, formatTrainingTime } from '@/entities/material'
 import { useSessionStore } from '@/entities/session'
 import { BaseButton } from '@/shared/ui/button'
@@ -34,9 +35,18 @@ onBeforeUnmount(() => controller.abort())
 </script>
 <template>
   <section class="quiz-leaderboard">
-    <div class="section-heading">
+    <div class="section-heading quiz-leaderboard__header">
       <h3 class="title-4">Рейтинг тренировок</h3>
-      <BaseButton variant="transparent" :disabled="loading" @click="load">Обновить</BaseButton>
+      <BaseButton
+        class="quiz-leaderboard__refresh"
+        variant="transparent"
+        :disabled="loading"
+        aria-label="Обновить рейтинг"
+        @click="load"
+      >
+        <RefreshCw class="quiz-leaderboard__refresh-icon" :size="20" aria-hidden="true" />
+        <span class="quiz-leaderboard__refresh-label">Обновить</span>
+      </BaseButton>
     </div>
     <p class="text-3 muted">
       По одной лучшей попытке каждого участника. Сначала процент, затем время. Повторять тест можно
@@ -84,6 +94,9 @@ onBeforeUnmount(() => controller.abort())
   </section>
 </template>
 <style scoped>
+.quiz-leaderboard__refresh-icon {
+  display: none;
+}
 .quiz-leaderboard {
   display: flex;
   flex-direction: column;
@@ -106,5 +119,29 @@ td {
 }
 .quiz-leaderboard__you {
   background: var(--color-active);
+}
+@media (max-width: 768px) {
+  .quiz-leaderboard__header {
+    flex-wrap: nowrap;
+    gap: 8px;
+  }
+  .quiz-leaderboard__header h3 {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+  .quiz-leaderboard__refresh {
+    flex: 0 0 44px;
+    width: 44px;
+    height: 44px;
+    min-height: 44px;
+    padding: 0;
+    border-radius: 12px;
+  }
+  .quiz-leaderboard__refresh-icon {
+    display: block;
+  }
+  .quiz-leaderboard__refresh-label {
+    display: none;
+  }
 }
 </style>

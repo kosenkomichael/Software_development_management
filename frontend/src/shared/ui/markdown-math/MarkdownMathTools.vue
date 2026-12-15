@@ -149,6 +149,12 @@ defineExpose({ refresh })
     width: max-content;
     min-width: 100%;
   }
+  /* Include equation numbers in the scrollable width instead of overlaying the expression. */
+  .markdown-math__viewport > .katex-display > .katex > .katex-html > .katex-tag {
+    position: static;
+    display: inline-block;
+    margin-left: 1em;
+  }
   .markdown-math__viewport > .katex {
     display: inline-block;
     white-space: nowrap;

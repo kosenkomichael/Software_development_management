@@ -7,9 +7,10 @@ import {
   type PublicationState,
 } from '@/entities/material'
 import { useSessionStore } from '@/entities/session'
+import { ExternalLink, Share2 } from 'lucide-vue-next'
 import { BaseButton } from '@/shared/ui/button'
 import { BaseModal } from '@/shared/ui/modal'
-const props = defineProps<{ materialId: string }>()
+const props = defineProps<{ materialId: string; mobileCompact?: boolean }>()
 const api = createPublicMaterialApi(useSessionStore().request)
 const published = ref(false)
 const title = ref('')
@@ -161,16 +162,29 @@ async function copyLink() {
 onBeforeUnmount(() => controller.abort())
 </script>
 <template>
-  <div class="publication">
+  <div class="publication" :class="{ 'publication--compact': mobileCompact }">
     <div class="publication__actions">
-      <BaseButton variant="transparent" :disabled="pending" @click="open">{{
-        published ? 'Настройки доступа' : 'Поделиться материалом'
-      }}</BaseButton>
+      <BaseButton
+        class="publication__trigger"
+        variant="transparent"
+        :disabled="pending"
+        @click="open"
+      >
+        <Share2 v-if="mobileCompact" class="publication__mobile" :size="18" aria-hidden="true" />
+        <span class="publication__full-label">{{
+          published ? 'Настройки доступа' : 'Поделиться материалом'
+        }}</span>
+        <span v-if="mobileCompact" class="publication__mobile">Поделиться</span>
+      </BaseButton>
       <RouterLink
         v-if="published"
         class="text-link text-3"
         :to="`/community/materials/${materialId}`"
-        >Открыть материал</RouterLink
+        aria-label="Открыть опубликованный материал"
+        ><ExternalLink v-if="mobileCompact" class="publication__mobile" :size="18" /><span
+          class="publication__full-label"
+          >Открыть материал</span
+        ></RouterLink
       >
     </div>
     <BaseModal :open="editing" :labelledby="headingId" @close="editing = false">
@@ -334,6 +348,9 @@ onBeforeUnmount(() => controller.abort())
   </div>
 </template>
 <style scoped>
+.publication__mobile {
+  display: none;
+}
 .publication {
   display: flex;
   flex-direction: column;
@@ -360,6 +377,41 @@ onBeforeUnmount(() => controller.abort())
   min-width: 0;
 }
 @media (max-width: 768px) {
+  .publication--compact {
+    min-width: 0;
+    gap: 8px;
+  }
+  .publication--compact > .publication__actions {
+    flex-wrap: nowrap;
+    gap: 8px;
+  }
+  .publication--compact .publication__full-label {
+    display: none;
+  }
+  .publication--compact .publication__mobile {
+    display: inline-flex;
+    flex-shrink: 0;
+  }
+  .publication--compact .publication__trigger {
+    flex: 1;
+    min-width: 0;
+    height: 44px;
+    min-height: 44px;
+    padding: 0 6px;
+    border-radius: 12px;
+    font-size: 13px;
+  }
+  .publication--compact .publication__trigger :deep(.base-button__label) {
+    gap: 8px;
+  }
+  .publication--compact > .publication__actions > a {
+    flex: 0 0 44px;
+    justify-content: center;
+    height: 44px;
+    border: 1px solid var(--color-border);
+    border-radius: 12px;
+  }
+
   .publication__dialog {
     padding: 52px 20px 24px;
   }
