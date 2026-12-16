@@ -1,12 +1,13 @@
-﻿<script setup lang="ts">
+<script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, useId, watch } from 'vue'
-import { BookOpen, ChevronsLeft, Download } from 'lucide-vue-next'
+import { BookOpen, ChevronDown, ChevronsLeft, Download, Ellipsis } from 'lucide-vue-next'
 import { BaseButton } from '@/shared/ui/button'
 import { useSessionStore } from '@/entities/session'
 import { createMaterialApi, createPublicMaterialApi } from '@/entities/material'
 import { renderNoteMarkdown } from '../model/render-note-markdown'
 import renderMathInElement from 'katex/contrib/auto-render'
 import 'katex/dist/katex.min.css'
+import MarkdownMathTools from '@/shared/ui/markdown-math/MarkdownMathTools.vue'
 
 const props = defineProps<{
   content: string
@@ -20,7 +21,18 @@ const publicApi = createPublicMaterialApi(useSessionStore().request)
 const imageMaterialId = computed(() => props.publicMaterialId ?? props.materialId)
 const prefix = `note-${useId().replace(/[^a-zA-Z0-9-]/g, '')}`
 const collapsed = ref(false)
+const downloadsMenu = ref<HTMLDetailsElement>()
+function closeDownloads() {
+  if (downloadsMenu.value) downloadsMenu.value.open = false
+}
+const mobileToc = ref<HTMLDetailsElement>()
+async function selectMobileHeading(id: string) {
+  if (mobileToc.value) mobileToc.value.open = false
+  await nextTick()
+  scrollToHeading(id)
+}
 const article = ref<HTMLElement>()
+const mathTools = ref<InstanceType<typeof MarkdownMathTools>>()
 const activeId = ref('')
 const images = ref<Record<number, string>>({})
 const imageErrors = ref<Record<number, string>>({})
@@ -160,6 +172,7 @@ watch(
         ],
         throwOnError: false,
       })
+    await mathTools.value?.refresh()
     bindHeadings()
   },
   { flush: 'post', immediate: true }
@@ -187,11 +200,13 @@ function saveDownload(blob: Blob, filename: string) {
 }
 
 function downloadMarkdown() {
+  closeDownloads()
   const title = props.filename?.replace(/\.[^.]+$/, '') || 'конспект'
   saveDownload(new Blob([props.content], { type: 'text/markdown;charset=utf-8' }), `${title}.md`)
 }
 
 async function downloadPdf() {
+  closeDownloads()
   if (pdfPending.value || !imageMaterialId.value) return
   const title = props.filename?.replace(/\.[^.]+$/, '') || 'конспект'
   pdfPending.value = true
@@ -203,9 +218,10 @@ async function downloadPdf() {
       : await api.notesPdf(imageMaterialId.value, signal)
     saveDownload(pdf, `${title}.pdf`)
   } catch (error) {
-    pdfError.value = error instanceof Error && error.name !== 'AbortError'
-      ? error.message
-      : 'Не удалось скачать PDF. Попробуйте ещё раз.'
+    pdfError.value =
+      error instanceof Error && error.name !== 'AbortError'
+        ? error.message
+        : 'Не удалось скачать PDF. Попробуйте ещё раз.'
   } finally {
     pdfPending.value = false
   }
@@ -215,8 +231,50 @@ async function downloadPdf() {
 <template>
   <section
     class="surface note-reader"
-    :class="{ 'note-reader--detailed': detailed, 'note-reader--collapsed': collapsed }"
+    :class="{
+      'note-reader--detailed': detailed,
+      'note-reader--collapsed': collapsed,
+    }"
   >
+    <header class="note-reader__mobile-header">
+      <details v-if="markdown.headings.length" ref="mobileToc" class="note-reader__mobile-toc">
+        <summary>Содержание <ChevronDown :size="18" aria-hidden="true" /></summary>
+        <nav aria-label="Содержание конспекта">
+          <button
+            v-for="heading in markdown.headings"
+            :key="heading.id"
+            type="button"
+            class="note-reader__chapter text-4"
+            :class="{ 'note-reader__chapter--active': activeId === heading.id }"
+            :aria-current="activeId === heading.id ? 'location' : undefined"
+            @click="selectMobileHeading(heading.id)"
+          >
+            {{ heading.title }}
+          </button>
+        </nav>
+      </details>
+      <span v-if="!markdown.headings.length" class="note-reader__mobile-title">Конспект</span>
+      <details
+        ref="downloadsMenu"
+        class="note-reader__downloads-menu"
+        @keydown.esc="closeDownloads"
+      >
+        <summary class="icon-button" aria-label="Скачать конспект">
+          <Ellipsis :size="20" aria-hidden="true" />
+        </summary>
+        <div class="surface note-reader__downloads-list">
+          <button type="button" @click="downloadMarkdown">
+            <Download :size="18" />Скачать Markdown
+          </button>
+          <button v-if="imageMaterialId" type="button" :disabled="pdfPending" @click="downloadPdf">
+            <Download :size="18" />{{ pdfPending ? 'Готовим PDF…' : 'Скачать PDF' }}
+          </button>
+        </div>
+      </details>
+    </header>
+    <p v-if="pdfError" class="note-reader__mobile-error text-4 danger" role="alert">
+      {{ pdfError }}
+    </p>
     <aside class="note-reader__navigation">
       <header class="note-reader__heading">
         <BookOpen v-if="!detailed && !collapsed" class="accent" :size="28" aria-hidden="true" />
@@ -253,16 +311,21 @@ async function downloadPdf() {
         v-if="!collapsed"
         class="note-reader__download"
         variant="transparent"
+        aria-label="Скачать Markdown"
         @click="downloadMarkdown"
-        ><template #icon-left><Download /></template>Скачать Markdown</BaseButton
+        ><template #icon-left><Download /></template
+        ><span class="note-reader__download-prefix">Скачать&nbsp;</span>Markdown</BaseButton
       >
       <BaseButton
         v-if="!collapsed && imageMaterialId"
         class="note-reader__download"
         variant="transparent"
         :loading="pdfPending"
+        aria-label="Скачать PDF"
         @click="downloadPdf"
-      ><template #icon-left><Download /></template>Скачать PDF</BaseButton>
+        ><template #icon-left><Download /></template
+        ><span class="note-reader__download-prefix">Скачать&nbsp;</span>PDF</BaseButton
+      >
       <p v-if="!collapsed && pdfError" class="text-4" role="alert">{{ pdfError }}</p>
     </aside>
     <article
@@ -276,10 +339,15 @@ async function downloadPdf() {
     >
       <div class="note-reader__markdown" v-html="markdown.html" />
     </article>
+    <MarkdownMathTools ref="mathTools" :root="article" />
   </section>
 </template>
 
 <style scoped>
+.note-reader__mobile-header,
+.note-reader__mobile-error {
+  display: none;
+}
 .note-reader {
   display: flex;
   align-items: stretch;
@@ -549,12 +617,128 @@ async function downloadPdf() {
   }
 }
 @media (max-width: 768px) {
+  .note-reader__mobile-header {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 44px;
+    align-items: start;
+    gap: 8px;
+    padding: 4px 10px;
+  }
+  .note-reader__mobile-title {
+    font-size: 17px;
+    line-height: 44px;
+  }
+  .note-reader__downloads-menu {
+    position: relative;
+  }
+  .note-reader__downloads-menu summary {
+    list-style: none;
+    cursor: pointer;
+    width: 44px;
+    height: 44px;
+    border-radius: var(--radius-card);
+  }
+  .note-reader__downloads-menu summary::-webkit-details-marker {
+    display: none;
+  }
+  .note-reader__downloads-list {
+    position: absolute;
+    right: 0;
+    top: 48px;
+    z-index: 5;
+    width: 220px;
+    max-width: calc(100vw - 48px);
+    padding: 4px;
+    box-shadow: 0 8px 24px #0004;
+  }
+  .note-reader__downloads-list button {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 44px;
+    width: 100%;
+    padding: 8px;
+    border: 0;
+    border-radius: var(--radius-card);
+    background: transparent;
+    color: var(--color-text-primary);
+    font-size: 13px;
+    text-align: left;
+  }
+  .note-reader__downloads-list button:hover {
+    background: var(--color-active);
+  }
+  .note-reader__downloads-list button:disabled {
+    opacity: 0.5;
+  }
+  .note-reader__mobile-error {
+    display: block;
+    padding: 8px 10px;
+    overflow-wrap: anywhere;
+  }
+
+  .note-reader {
+    min-width: 0;
+    width: 100%;
+    background: var(--color-panel);
+  }
+  .note-reader .note-reader__navigation {
+    display: none;
+  }
+  .note-reader__mobile-toc {
+    display: block;
+    min-width: 0;
+    padding: 0;
+  }
+  .note-reader__mobile-toc summary {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    min-height: 44px;
+    gap: 8px;
+    cursor: pointer;
+    font-size: 17px;
+    list-style: none;
+  }
+  .note-reader__mobile-toc summary::-webkit-details-marker {
+    display: none;
+  }
+  .note-reader__mobile-toc[open] summary svg {
+    transform: rotate(180deg);
+  }
+  .note-reader__mobile-toc nav {
+    flex-direction: column;
+    overflow-x: visible;
+  }
+  .note-reader__mobile-toc .note-reader__chapter {
+    padding: 8px;
+    overflow-wrap: anywhere;
+  }
+  .note-reader .note-reader__content {
+    padding: 12px 10px;
+    width: 100%;
+  }
+  .note-reader .note-reader__markdown {
+    line-height: 1.65;
+  }
+  .note-reader .note-reader__markdown :deep(h2),
+  .note-reader .note-reader__markdown :deep(h3) {
+    margin: 20px 0 12px;
+  }
+  .note-reader .note-reader__markdown :deep(blockquote),
+  .note-reader .note-reader__markdown :deep(pre) {
+    margin: 12px 0;
+    padding: 12px;
+  }
+  .note-reader .note-reader__markdown :deep(.katex-display) {
+    overflow-x: auto;
+    overflow-y: hidden;
+    max-width: 100%;
+  }
+
   .note-reader__heading .icon-button {
     width: 44px;
     height: 44px;
-  }
-  .note-reader__content {
-    padding: 16px 12px;
   }
   .note-reader__markdown :deep(ul),
   .note-reader__markdown :deep(ol) {

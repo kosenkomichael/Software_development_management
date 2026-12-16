@@ -35,15 +35,19 @@ export async function apiRequest<T>(path: string, options: ApiRequestOptions = {
   if (!response.ok) {
     const body = await response.json().catch(() => null)
     const messages: Record<string, string> = {
-      'Recovery account not found': 'Аккаунт с такой почтой не найден. Проверьте адрес или зарегистрируйтесь.',
-      'Invalid or expired reset link': 'Ссылка недействительна, уже использована или истекла. Запросите новое письмо.',
+      'Recovery account not found':
+        'Аккаунт с такой почтой не найден. Проверьте адрес или зарегистрируйтесь.',
+      'Invalid or expired reset link':
+        'Ссылка недействительна, уже использована или истекла. Запросите новое письмо.',
       'Current password is incorrect': 'Текущий пароль указан неверно.',
       'New password must differ': 'Новый пароль должен отличаться от текущего.',
       'Telegram is already linked': 'Этот профиль или аккаунт Telegram уже привязан.',
       'Telegram account is not linked': 'Telegram уже отвязан.',
       'Invalid Telegram code': 'Код неверный. Проверьте сообщение от бота.',
-      'Telegram code expired or used': 'Код истёк, уже использован или исчерпаны попытки. Запросите новый.',
-      'Telegram code delivery unavailable': 'Не удалось отправить код в Telegram. Проверьте, что бот не заблокирован, и попробуйте позже.',
+      'Telegram code expired or used':
+        'Код истёк, уже использован или исчерпаны попытки. Запросите новый.',
+      'Telegram code delivery unavailable':
+        'Не удалось отправить код в Telegram. Проверьте, что бот не заблокирован, и попробуйте позже.',
       'Invalid credentials': 'Неверный email или пароль.',
       'Email already registered': 'Этот email уже зарегистрирован.',
       'Account is disabled': 'Аккаунт отключён.',
@@ -54,10 +58,12 @@ export async function apiRequest<T>(path: string, options: ApiRequestOptions = {
       'Attempt not found': 'Попытка не найдена или недоступна.',
       'Answer every question exactly once': 'Ответьте на каждый вопрос один раз.',
       'Invalid answer selection': 'Проверьте выбранные варианты ответа.',
-      'Training session expired': 'Тренировка истекла или уже завершена. Обновите тест и начните снова.',
+      'Training session expired':
+        'Тренировка истекла или уже завершена. Обновите тест и начните снова.',
       'Public material not found': 'Материал снят с публикации или недоступен.',
       'Invalid material title': 'Введите название материала.',
-      'Material import failed': 'Не удалось скопировать файлы. Попробуйте сохранить материал ещё раз.',
+      'Material import failed':
+        'Не удалось скопировать файлы. Попробуйте сохранить материал ещё раз.',
       'Public quiz not found': 'Тест снят с публикации или недоступен.',
       'Invalid quiz title': 'Введите название теста.',
       'Quiz does not match': 'Обновите тест и попробуйте снова.',
@@ -75,14 +81,14 @@ export async function apiRequest<T>(path: string, options: ApiRequestOptions = {
         (response.status === 413
           ? 'Файл слишком большой. Максимальный размер 50 МБ.'
           : response.status === 422
-          ? path.startsWith('/auth/')
-            ? 'Проверьте данные. Пароль должен содержать от 8 до 128 символов.'
-            : 'Проверьте введённые данные.'
-          : response.status === 429
-            ? 'Слишком много попыток. Повторите позже.'
-            : response.status === 401
-              ? 'Сессия истекла. Войдите снова.'
-              : 'Не удалось выполнить запрос. Попробуйте ещё раз.')
+            ? path.startsWith('/auth/')
+              ? 'Проверьте данные. Пароль должен содержать от 8 до 128 символов.'
+              : 'Проверьте введённые данные.'
+            : response.status === 429
+              ? 'Слишком много попыток. Повторите позже.'
+              : response.status === 401
+                ? 'Сессия истекла. Войдите снова.'
+                : 'Не удалось выполнить запрос. Попробуйте ещё раз.')
     )
   }
   if (responseType === 'blob') return (await response.blob()) as T

@@ -75,17 +75,20 @@ const router = createRouter({
           meta: { requiresAuth: true, materialDetail: true, title: 'Материал' },
         },
         {
-          path: 'community/materials/:materialId', name: 'public-material',
+          path: 'community/materials/:materialId',
+          name: 'public-material',
           component: () => import('@/pages/public-material/ui/PublicMaterialPage.vue'),
           meta: { requiresAuth: true, title: 'Учебный материал' },
         },
         {
-          path: 'community/quizzes/:quizId', name: 'public-quiz',
+          path: 'community/quizzes/:quizId',
+          name: 'public-quiz',
           component: () => import('@/pages/public-quiz/ui/PublicQuizPage.vue'),
           meta: { requiresAuth: true, title: 'Публичный тест' },
         },
         {
-          path: 'community/attempts/:attemptId', name: 'public-attempt',
+          path: 'community/attempts/:attemptId',
+          name: 'public-attempt',
           component: () => import('@/pages/public-quiz/ui/PublicQuizPage.vue'),
           meta: { requiresAuth: true, title: 'Сохранённая попытка' },
         },
@@ -109,7 +112,12 @@ const router = createRouter({
 })
 
 router.onError((error, to) => {
-  if (!/Failed to fetch dynamically imported module|Importing a module script failed|error loading dynamically imported module|Unable to preload CSS/i.test(String(error))) return
+  if (
+    !/Failed to fetch dynamically imported module|Importing a module script failed|error loading dynamically imported module|Unable to preload CSS/i.test(
+      String(error)
+    )
+  )
+    return
   // A tab opened before deployment can still reference the previous build's chunks.
   // Reload the destination once; avoid a loop if the server is actually unavailable.
   try {

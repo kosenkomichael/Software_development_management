@@ -10,6 +10,7 @@ import { createMaterialApi, type Material } from '@/entities/material'
 import { useSessionStore } from '@/entities/session'
 import { BaseButton } from '@/shared/ui/button'
 import { GenerationWait, clearGenerationWait } from '@/shared/ui/generation-wait'
+
 const route = useRoute()
 const router = useRouter()
 const session = useSessionStore()
@@ -163,7 +164,7 @@ onBeforeUnmount(() => {
       <GenerationWait :storage-key="waitKey" />
     </section>
     <template v-if="resultReady">
-      <p v-if="tab === 'notes'" class="notice text-3">
+      <p v-if="tab === 'notes'" class="notice text-3 material-page__ready">
         Конспект готов. Если захотите проверить знания, откройте вкладку «Тест» и нажмите «Создать
         тест».
       </p>
@@ -210,6 +211,7 @@ onBeforeUnmount(() => {
         :material-id="String(route.params.id)"
       />
       <QuizPanel
+        mobile-compact
         v-if="quizVisited"
         v-show="tab === 'quiz'"
         :key="String(route.params.id)"
@@ -250,12 +252,50 @@ onBeforeUnmount(() => {
   gap: 16px;
 }
 @media (max-width: 768px) {
-  .material-page__toolbar {
-    flex-wrap: wrap;
+  .material-page {
     gap: 12px;
   }
+  .material-page .page-heading {
+    overflow-wrap: anywhere;
+  }
+  .material-page__ready {
+    padding: 10px 12px;
+    font-size: 13px;
+    line-height: 1.45;
+  }
+  .material-page__toolbar {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 8px;
+  }
   .material-page__tabs {
-    flex-wrap: wrap;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+  .material-page__tab {
+    justify-content: center;
+    min-width: 0;
+    min-height: 44px;
+    padding: 8px;
+    gap: 8px;
+    font-size: 14px;
+  }
+  .material-page__tools {
+    gap: 8px;
+    min-width: 0;
+  }
+  .material-page__tools > a {
+    flex: 1;
+    min-width: 0;
+    min-height: 44px;
+    font-size: 13px;
+    gap: 8px;
+  }
+  .material-page__tools .icon-button {
+    width: 44px;
+    height: 44px;
+    border-radius: var(--radius-card);
   }
 }
 </style>

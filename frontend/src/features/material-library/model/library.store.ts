@@ -95,5 +95,17 @@ export const useMaterialLibraryStore = defineStore('material-library', () => {
       error.value = ''
     }
   )
-  return { items, total, bytes, quizReady, loading, error, loaded, load, loadQuizStatuses, upsert, remove }
+  return {
+    items,
+    total,
+    bytes,
+    quizReady,
+    loading,
+    error,
+    loaded,
+    load,
+    loadQuizStatuses,
+    upsert,
+    remove,
+  }
 })

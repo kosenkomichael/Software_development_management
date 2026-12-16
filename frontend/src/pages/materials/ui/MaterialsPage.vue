@@ -8,9 +8,12 @@ import { BaseButton } from '@/shared/ui/button'
 import { MaterialActions } from '@/features/manage-material'
 import { BaseModal } from '@/shared/ui/modal'
 import { designAssets } from '@/shared/assets'
+
 const props = withDefaults(defineProps<{ favoritesOnly?: boolean }>(), { favoritesOnly: false })
 const router = useRouter()
-const sourceItems = computed(() => library.items.filter((item) => !props.favoritesOnly || item.is_favorite))
+const sourceItems = computed(() =>
+  library.items.filter((item) => !props.favoritesOnly || item.is_favorite)
+)
 const library = useMaterialLibraryStore()
 const filter = ref('all')
 const order = ref('new')
@@ -28,7 +31,11 @@ const filters = computed(() => [
     label: 'Конспекты',
     count: sourceItems.value.filter((item) => item.status === 'done').length,
   },
-  { id: 'quiz', label: 'Тесты', count: sourceItems.value.filter((item) => library.quizReady[item.id]).length },
+  {
+    id: 'quiz',
+    label: 'Тесты',
+    count: sourceItems.value.filter((item) => library.quizReady[item.id]).length,
+  },
 ])
 const visible = computed(() =>
   sourceItems.value
@@ -64,7 +71,13 @@ function open(item: Material, tab?: string) {
     <header class="materials-page__header">
       <div class="page-heading">
         <h1 class="title-1">{{ favoritesOnly ? 'Избранное' : 'Мои материалы' }}</h1>
-        <p class="text-1 muted">{{ favoritesOnly ? 'Материалы, которые вы добавили в избранное' : 'Все загруженные лекции, конспекты и тесты в одном месте' }}</p>
+        <p class="text-1 muted">
+          {{
+            favoritesOnly
+              ? 'Материалы, которые вы добавили в избранное'
+              : 'Все загруженные лекции, конспекты и тесты в одном месте'
+          }}
+        </p>
       </div>
       <div
         class="materials-page__quantity"
@@ -133,14 +146,22 @@ function open(item: Material, tab?: string) {
       <h2 class="title-4">
         {{
           filter === 'all'
-            ? favoritesOnly ? 'В избранном пока пусто' : 'Здесь будут ваши материалы'
+            ? favoritesOnly
+              ? 'В избранном пока пусто'
+              : 'Здесь будут ваши материалы'
             : 'Таких материалов пока нет'
         }}
       </h2>
       <p class="text-3 muted">
-        {{ favoritesOnly ? 'Нажмите «В избранное» в меню нужного материала.' : 'Загрузите первую лекцию, чтобы получить конспект и проверить знания.' }}
+        {{
+          favoritesOnly
+            ? 'Нажмите «В избранное» в меню нужного материала.'
+            : 'Загрузите первую лекцию, чтобы получить конспект и проверить знания.'
+        }}
       </p>
-      <BaseButton @click="router.push(favoritesOnly ? '/materials' : '/materials/new')">{{ favoritesOnly ? 'Мои материалы' : 'Добавить материал' }}</BaseButton>
+      <BaseButton @click="router.push(favoritesOnly ? '/materials' : '/materials/new')">{{
+        favoritesOnly ? 'Мои материалы' : 'Добавить материал'
+      }}</BaseButton>
     </div>
     <div
       v-else
@@ -163,7 +184,12 @@ function open(item: Material, tab?: string) {
           {{ materialStatusLabel[selected.status] }} ·
           {{ new Date(selected.created_at).toLocaleDateString('ru-RU') }}
         </p>
-        <MaterialActions :key="selected.id" :material="selected" @updated="library.upsert($event); selected = $event" @deleted="library.remove(selected!.id); selected = null" />
+        <MaterialActions
+          :key="selected.id"
+          :material="selected"
+          @updated="(library.upsert($event), (selected = $event))"
+          @deleted="(library.remove(selected!.id), (selected = null))"
+        />
         <BaseButton @click="openSelected">Открыть материал</BaseButton>
       </div></BaseModal
     >
@@ -253,7 +279,6 @@ function open(item: Material, tab?: string) {
   display: flex;
   flex-wrap: wrap;
   gap: 26px;
-  margin-top: 56px;
 }
 .materials-page__cards > * {
   flex: 0 0 calc((100% - 52px) / 3);
@@ -293,23 +318,74 @@ function open(item: Material, tab?: string) {
     width: 96px;
     height: 96px;
   }
-  .materials-page__filters {
-    overflow-x: auto;
-    padding-bottom: 4px;
-  }
-  .materials-page__filter {
-    flex-shrink: 0;
-  }
-  .materials-page__controls {
-    width: 100%;
-    flex-wrap: wrap;
-  }
-  .materials-page__controls select {
-    width: 100%;
-  }
   .materials-page__details {
     width: 100%;
     padding: 24px 16px;
+  }
+  .materials-page__toolbar {
+    gap: 12px;
+  }
+  .materials-page__filters {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.4fr) minmax(0, 1fr);
+    width: 100%;
+    gap: 2px;
+    padding: 0;
+    overflow: visible;
+    background: var(--color-panel);
+    border-radius: var(--radius-card);
+    box-shadow: inset 0 0 0 2px var(--color-panel-border);
+  }
+  .materials-page__filter {
+    justify-content: center;
+    min-width: 0;
+    min-height: 44px;
+    height: 44px;
+    gap: 4px;
+    padding: 0 4px;
+    border-color: transparent;
+    background: transparent;
+    font-size: 13px;
+    white-space: nowrap;
+  }
+  .materials-page__filter--active {
+    background: var(--color-yellow);
+    border-color: var(--color-yellow);
+  }
+  .materials-page__count {
+    width: auto;
+    min-width: 18px;
+    height: 20px;
+    padding: 0 3px;
+    border-radius: 10px;
+    font-size: 11px;
+  }
+  .materials-page__controls {
+    width: 100%;
+    flex-wrap: nowrap;
+    gap: 6px;
+    min-width: 0;
+  }
+  .materials-page__controls select {
+    flex: 1 1 0;
+    width: 0;
+    min-height: 44px;
+    height: 44px;
+    padding: 0 24px 0 8px;
+    background-position: right 6px center;
+    font-size: 13px;
+  }
+  .materials-page__views {
+    flex-shrink: 0;
+    height: 44px;
+    padding: 0;
+  }
+  .materials-page__controls .icon-button {
+    width: 44px;
+    height: 44px;
+  }
+  .materials-page__views .icon-button {
+    height: 40px;
   }
 }
 @media (max-width: 480px) {

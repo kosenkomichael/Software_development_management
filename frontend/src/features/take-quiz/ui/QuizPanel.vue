@@ -1,7 +1,14 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { ArrowLeft, ArrowRight, CheckCircle2, CircleAlert, ClipboardList, RefreshCw } from 'lucide-vue-next'
+import {
+  ArrowLeft,
+  ArrowRight,
+  CheckCircle2,
+  CircleAlert,
+  ClipboardList,
+  RefreshCw,
+} from 'lucide-vue-next'
 import { useSessionStore } from '@/entities/session'
 import {
   createMaterialApi,
@@ -17,6 +24,7 @@ import { ApiError } from '@/shared/api'
 import { BaseButton } from '@/shared/ui/button'
 import { GenerationWait, clearGenerationWait } from '@/shared/ui/generation-wait'
 const props = defineProps<{
+  mobileCompact?: boolean
   materialId: string
   publicQuizId?: string
   savedPublicAttemptId?: string
@@ -34,9 +42,18 @@ const publicApi = createPublicQuizApi(useSessionStore().request)
 const publicMode = computed(() => !!props.publicQuizId || !!props.savedPublicAttemptId)
 const api = {
   ...privateApi,
-  attempts: (id: string, page = 1, signal?: AbortSignal) => publicMode.value ? publicApi.attempts(props.publicQuizId, page, signal) : privateApi.attempts(id, page, signal),
-  attempt: (id: string, attemptId: string, signal?: AbortSignal) => publicMode.value ? publicApi.attempt(attemptId, signal) : privateApi.attempt(id, attemptId, signal),
-  submit: (id: string, answers: SubmittedAnswer[], quizId: string) => publicMode.value ? publicApi.submit(quizId, answers, training.value?.runId) : privateApi.submit(id, answers, quizId),
+  attempts: (id: string, page = 1, signal?: AbortSignal) =>
+    publicMode.value
+      ? publicApi.attempts(props.publicQuizId, page, signal)
+      : privateApi.attempts(id, page, signal),
+  attempt: (id: string, attemptId: string, signal?: AbortSignal) =>
+    publicMode.value
+      ? publicApi.attempt(attemptId, signal)
+      : privateApi.attempt(id, attemptId, signal),
+  submit: (id: string, answers: SubmittedAnswer[], quizId: string) =>
+    publicMode.value
+      ? publicApi.submit(quizId, answers, training.value?.runId)
+      : privateApi.submit(id, answers, quizId),
 }
 const quiz = ref<Quiz | null>(null)
 const activeQuiz = ref<Quiz | null>(null)
@@ -50,7 +67,11 @@ function cancelTraining() {
   if (!run || result.value || submitting.value || !props.publicQuizId) return
   training.value = null
   answers.value = {}
-  try { sessionStorage.removeItem(`studyai.training.answers.${run.runId}`) } catch { /* Storage is optional. */ }
+  try {
+    sessionStorage.removeItem(`studyai.training.answers.${run.runId}`)
+  } catch {
+    /* Storage is optional. */
+  }
   void publicApi.cancel(props.publicQuizId, run.runId).catch(() => undefined)
 }
 window.addEventListener('pagehide', cancelTraining)
@@ -64,21 +85,34 @@ const heartbeatClock = setInterval(() => {
     error.value = 'Тренировка прервана. Начните новую попытку.'
   })
 }, 30000)
-const trainingClock = setInterval(() => { clock.value = performance.now() }, 1000)
-const trainingElapsed = computed(() => training.value ? Math.max(0, training.value.elapsed + clock.value - training.value.received) : 0)
+const trainingClock = setInterval(() => {
+  clock.value = performance.now()
+}, 1000)
+const trainingElapsed = computed(() =>
+  training.value ? Math.max(0, training.value.elapsed + clock.value - training.value.received) : 0
+)
 async function startTraining() {
   if (starting.value || !props.publicQuizId || !quiz.value) return
-  starting.value = true; error.value = ''
+  starting.value = true
+  error.value = ''
   const signal = controller.signal
   try {
     const run = await publicApi.start(props.publicQuizId, signal)
     if (signal.aborted) return
     const received = performance.now()
-    training.value = { runId: run.run_id, elapsed: Date.parse(run.server_time) - Date.parse(run.started_at), received }
+    training.value = {
+      runId: run.run_id,
+      elapsed: Date.parse(run.server_time) - Date.parse(run.started_at),
+      received,
+    }
     clock.value = received
     answers.value = {}
-  } catch (reason) { if (!signal.aborted) error.value = reason instanceof Error ? reason.message : 'Не удалось начать тренировку.' }
-  finally { if (!signal.aborted) starting.value = false }
+  } catch (reason) {
+    if (!signal.aborted)
+      error.value = reason instanceof Error ? reason.message : 'Не удалось начать тренировку.'
+  } finally {
+    if (!signal.aborted) starting.value = false
+  }
 }
 const attempts = ref<QuizAttemptSummary[]>([])
 const attemptsTotal = ref(0)
@@ -88,16 +122,24 @@ const historyLoading = ref(false)
 const historyOpening = ref(false)
 const historyError = ref('')
 const viewingAttempt = ref<QuizAttemptSummary | null>(null)
-const formatAttemptDate = (date: string) => new Intl.DateTimeFormat('ru-RU', {
-  day: 'numeric', month: 'long', year: 'numeric', hour: '2-digit', minute: '2-digit', second: '2-digit',
-}).format(new Date(date))
+const formatAttemptDate = (date: string) =>
+  new Intl.DateTimeFormat('ru-RU', {
+    day: 'numeric',
+    month: 'long',
+    year: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+    second: '2-digit',
+  }).format(new Date(date))
 const current = ref(0)
 const answers = ref<Record<string, string[]>>({})
 const result = ref<QuizResult | null>(null)
 const scorePercent = computed(() => Math.round((result.value?.score ?? 0) * 100))
 const scoreLevel = computed(() => {
-  if (scorePercent.value >= 80) return { name: 'high', label: 'Хороший результат', icon: CheckCircle2 }
-  if (scorePercent.value >= 50) return { name: 'medium', label: 'Стоит повторить ошибки', icon: CircleAlert }
+  if (scorePercent.value >= 80)
+    return { name: 'high', label: 'Хороший результат', icon: CheckCircle2 }
+  if (scorePercent.value >= 50)
+    return { name: 'medium', label: 'Стоит повторить ошибки', icon: CircleAlert }
   return { name: 'low', label: 'Стоит повторить материал', icon: CircleAlert }
 })
 const loading = ref(false)
@@ -135,7 +177,10 @@ function selectQuestion(index: number) {
   error.value = ''
 }
 function restart() {
-  if (publicMode.value) { cancelTraining(); training.value = null }
+  if (publicMode.value) {
+    cancelTraining()
+    training.value = null
+  }
   if (route.query.attempt) void router.replace({ query: { ...route.query, attempt: undefined } })
   if (viewingAttempt.value) {
     quiz.value = activeQuiz.value
@@ -163,7 +208,9 @@ async function loadHistory(reset = false) {
     attemptsTotal.value = response.total
     historyPage.value = page
   } catch (reason) {
-    if (!signal.aborted && revision === historyRevision) historyError.value = reason instanceof Error ? reason.message : 'Не удалось загрузить историю.'
+    if (!signal.aborted && revision === historyRevision)
+      historyError.value =
+        reason instanceof Error ? reason.message : 'Не удалось загрузить историю.'
   } finally {
     if (!signal.aborted && revision === historyRevision) historyLoading.value = false
   }
@@ -179,20 +226,26 @@ async function openAttempt(attempt: Pick<QuizAttemptSummary, 'id'>) {
     const saved = await api.attempt(props.materialId, attempt.id, signal)
     if (signal.aborted) return
     quiz.value = saved.quiz
-    answers.value = Object.fromEntries(saved.answers.map((answer) => [answer.question_id, answer.selected_ids]))
+    answers.value = Object.fromEntries(
+      saved.answers.map((answer) => [answer.question_id, answer.selected_ids])
+    )
     result.value = saved.result
     viewingAttempt.value = saved
     historyVisible.value = false
     current.value = 0
     processing.value = false
   } catch (reason) {
-    if (!signal.aborted) historyError.value = reason instanceof Error ? reason.message : 'Не удалось открыть попытку.'
+    if (!signal.aborted)
+      historyError.value = reason instanceof Error ? reason.message : 'Не удалось открыть попытку.'
   } finally {
     if (!signal.aborted) historyOpening.value = false
   }
 }
 function refreshQuiz() {
-  if (publicMode.value) { cancelTraining(); training.value = null }
+  if (publicMode.value) {
+    cancelTraining()
+    training.value = null
+  }
   if (route.query.attempt) void router.replace({ query: { ...route.query, attempt: undefined } })
   quiz.value = activeQuiz.value
   viewingAttempt.value = null
@@ -213,13 +266,26 @@ function schedule(signal: AbortSignal) {
 }
 async function load(signal: AbortSignal) {
   if (publicMode.value) {
-    if (props.savedPublicAttemptId) { await openAttempt({ id: props.savedPublicAttemptId }); return }
-    loading.value = true; error.value = ''
+    if (props.savedPublicAttemptId) {
+      await openAttempt({ id: props.savedPublicAttemptId })
+      return
+    }
+    loading.value = true
+    error.value = ''
     try {
       const loaded = await publicApi.quiz(props.publicQuizId!, signal)
-      if (!signal.aborted) { quiz.value = loaded; activeQuiz.value = loaded; processing.value = false }
-    } catch (reason) { if (!signal.aborted) error.value = reason instanceof Error ? reason.message : 'Не удалось загрузить публичный тест.' }
-    finally { if (!signal.aborted) loading.value = false }
+      if (!signal.aborted) {
+        quiz.value = loaded
+        activeQuiz.value = loaded
+        processing.value = false
+      }
+    } catch (reason) {
+      if (!signal.aborted)
+        error.value =
+          reason instanceof Error ? reason.message : 'Не удалось загрузить публичный тест.'
+    } finally {
+      if (!signal.aborted) loading.value = false
+    }
     return
   }
   if (signal.aborted) return
@@ -252,7 +318,8 @@ async function load(signal: AbortSignal) {
     if (!signal.aborted) {
       loading.value = false
       const id = route.query.attempt
-      if (typeof id === 'string' && viewingAttempt.value?.id !== id && !props.demo) void openAttempt({ id })
+      if (typeof id === 'string' && viewingAttempt.value?.id !== id && !props.demo)
+        void openAttempt({ id })
     }
   }
 }
@@ -308,7 +375,11 @@ async function submit() {
       rankingRevision.value++
       emit('completed')
       if (training.value) {
-        try { sessionStorage.removeItem(`studyai.training.answers.${training.value.runId}`) } catch { /* Storage is optional. */ }
+        try {
+          sessionStorage.removeItem(`studyai.training.answers.${training.value.runId}`)
+        } catch {
+          /* Storage is optional. */
+        }
       }
       if (historyVisible.value) void loadHistory(true)
     }
@@ -346,20 +417,36 @@ watch(
     submitting.value = false
     deadline = Date.now() + 10 * 60 * 1000
     if (!props.demo && !props.initialQuiz) void load(controller.signal)
-    else if (!props.demo && typeof route.query.attempt === 'string') void openAttempt({ id: route.query.attempt })
+    else if (!props.demo && typeof route.query.attempt === 'string')
+      void openAttempt({ id: route.query.attempt })
   },
   { immediate: true }
 )
-watch(() => route.query.attempt, (id) => {
-  if (typeof id === 'string' && !props.demo && !loading.value) void openAttempt({ id })
+watch(
+  () => route.query.attempt,
+  (id) => {
+    if (typeof id === 'string' && !props.demo && !loading.value) void openAttempt({ id })
+  }
+)
+onBeforeUnmount(() => {
+  cancelTraining()
+  stop()
+  clearInterval(trainingClock)
+  clearInterval(heartbeatClock)
+  window.removeEventListener('pagehide', cancelTraining)
 })
-onBeforeUnmount(() => { cancelTraining(); stop(); clearInterval(trainingClock); clearInterval(heartbeatClock); window.removeEventListener('pagehide', cancelTraining) })
 </script>
 
 <template>
-  <section class="surface quiz-panel" :aria-busy="loading || submitting">
+  <section
+    class="surface quiz-panel"
+    :class="{ 'quiz-panel--mobile-compact': mobileCompact }"
+    :aria-busy="loading || submitting"
+  >
     <header class="section-heading">
-      <h2 class="title-3 quiz-panel__heading"><ClipboardList :size="38" />{{ publicMode ? quiz?.title || 'Тест' : 'Тест' }}</h2>
+      <h2 class="title-3 quiz-panel__heading">
+        <ClipboardList :size="38" />{{ publicMode ? quiz?.title || 'Тест' : 'Тест' }}
+      </h2>
       <button
         v-if="!demo && !submitting"
         class="icon-button"
@@ -388,16 +475,27 @@ onBeforeUnmount(() => { cancelTraining(); stop(); clearInterval(trainingClock); 
     </div>
     <div v-else-if="publicMode && !result && !training" class="empty-state">
       <h3 class="title-4">Тренировка на время</h3>
-      <p class="text-3 muted">Вопросов: {{ quiz.questions.length }}. Можно пройти прямо здесь, без копирования материала.</p>
-      <p class="text-3 muted">Если закрыть или обновить страницу, тренировка прервётся. При возвращении нужно начать новую попытку.</p>
-      <p class="text-3 muted">Ваше имя, процент и время попадут в рейтинг. Подробные ответы останутся видны только вам.</p>
+      <p class="text-3 muted">
+        Вопросов: {{ quiz.questions.length }}. Можно пройти прямо здесь, без копирования материала.
+      </p>
+      <p class="text-3 muted">
+        Если закрыть или обновить страницу, тренировка прервётся. При возвращении нужно начать новую
+        попытку.
+      </p>
+      <p class="text-3 muted">
+        Ваше имя, процент и время попадут в рейтинг. Подробные ответы останутся видны только вам.
+      </p>
       <BaseButton :loading="starting" @click="startTraining">Начать тренировку</BaseButton>
     </div>
     <template v-else-if="question">
-      <p v-if="publicMode && training && !result" class="notice text-3" aria-live="off">Время тренировки: {{ formatTrainingTime(trainingElapsed) }}</p>
+      <p v-if="publicMode && training && !result" class="notice text-3" aria-live="off">
+        Время тренировки: {{ formatTrainingTime(trainingElapsed) }}
+      </p>
       <div v-if="viewingAttempt" class="notice text-3">
         <p>Попытка от {{ formatAttemptDate(viewingAttempt.created_at) }}. Ответы сохранены.</p>
-        <BaseButton v-if="!savedPublicAttemptId" variant="transparent" @click="restart">К текущему тесту</BaseButton>
+        <BaseButton v-if="!savedPublicAttemptId" variant="transparent" @click="restart"
+          >К текущему тесту</BaseButton
+        >
       </div>
       <div
         v-if="result"
@@ -411,7 +509,9 @@ onBeforeUnmount(() => { cancelTraining(); stop(); clearInterval(trainingClock); 
           <p class="text-2">{{ scoreLevel.label }}</p>
           <p class="text-3">
             Правильных ответов: {{ result.correct }} из {{ result.total }}.
-            <template v-if="result.duration_ms != null">Время: {{ formatTrainingTime(result.duration_ms) }}.</template>
+            <template v-if="result.duration_ms != null"
+              >Время: {{ formatTrainingTime(result.duration_ms) }}.</template
+            >
           </p>
         </div>
       </div>
@@ -464,59 +564,153 @@ onBeforeUnmount(() => { cancelTraining(); stop(); clearInterval(trainingClock); 
         {{ questionResult.explanation }}
       </p>
       <div class="quiz-panel__navigation">
-        <BaseButton variant="transparent" :disabled="current === 0 || submitting" @click="selectQuestion(current - 1)">
+        <BaseButton
+          variant="transparent"
+          :disabled="current === 0 || submitting"
+          @click="selectQuestion(current - 1)"
+        >
           <template #icon-left><ArrowLeft /></template>Назад
         </BaseButton>
         <div class="quiz-panel__navigation-actions">
-          <BaseButton v-if="!result" variant="transparent" :loading="submitting" @click="submit">Завершить тест</BaseButton>
-          <BaseButton v-if="current < quiz.questions.length - 1" :disabled="submitting" @click="selectQuestion(current + 1)">
+          <BaseButton v-if="!result" variant="transparent" :loading="submitting" @click="submit"
+            >Завершить тест</BaseButton
+          >
+          <BaseButton
+            v-if="current < quiz.questions.length - 1"
+            :disabled="submitting"
+            @click="selectQuestion(current + 1)"
+          >
             Следующий вопрос<template #icon-right><ArrowRight /></template>
           </BaseButton>
-          <BaseButton v-else-if="result && !savedPublicAttemptId" @click="restart">Пройти ещё раз</BaseButton>
+          <BaseButton v-else-if="result && !savedPublicAttemptId" @click="restart"
+            >Пройти ещё раз</BaseButton
+          >
         </div>
       </div>
     </template>
-    <BaseButton v-if="publicQuizId && !hideRanking" variant="transparent" :aria-expanded="rankingVisible" @click="rankingVisible = !rankingVisible">{{ rankingVisible ? 'Скрыть рейтинг' : 'Рейтинг тренировок' }}</BaseButton>
-    <QuizLeaderboard v-if="publicQuizId && rankingVisible && !hideRanking" :quiz-id="publicQuizId" :revision="rankingRevision" />
-    <BaseButton v-if="!demo" variant="transparent" :aria-expanded="historyVisible" aria-controls="quiz-history" :disabled="submitting || historyOpening" @click="toggleHistory">
+    <BaseButton
+      v-if="publicQuizId && !hideRanking"
+      variant="transparent"
+      :aria-expanded="rankingVisible"
+      @click="rankingVisible = !rankingVisible"
+      >{{ rankingVisible ? 'Скрыть рейтинг' : 'Рейтинг тренировок' }}</BaseButton
+    >
+    <QuizLeaderboard
+      v-if="publicQuizId && rankingVisible && !hideRanking"
+      :quiz-id="publicQuizId"
+      :revision="rankingRevision"
+    />
+    <BaseButton
+      v-if="!demo"
+      variant="transparent"
+      :aria-expanded="historyVisible"
+      aria-controls="quiz-history"
+      :disabled="submitting || historyOpening"
+      @click="toggleHistory"
+    >
       {{ historyVisible ? 'Скрыть историю' : 'История прохождений' }}
     </BaseButton>
-    <section v-if="!demo && historyVisible" id="quiz-history" class="quiz-panel__history" aria-labelledby="quiz-history-title">
+    <section
+      v-if="!demo && historyVisible"
+      id="quiz-history"
+      class="quiz-panel__history"
+      aria-labelledby="quiz-history-title"
+    >
       <div class="section-heading">
         <h3 id="quiz-history-title" class="title-4">История прохождений</h3>
-        <button class="text-link text-3" :disabled="historyLoading || submitting || historyOpening" @click="loadHistory(true)">Обновить</button>
+        <button
+          class="text-link text-3"
+          :disabled="historyLoading || submitting || historyOpening"
+          @click="loadHistory(true)"
+        >
+          Обновить
+        </button>
       </div>
       <p v-if="historyError" class="text-3 danger" role="alert">{{ historyError }}</p>
       <p v-if="historyLoading" class="text-3 muted" role="status">Загружаем историю…</p>
-      <p v-else-if="!attempts.length && !historyError" class="text-3 muted">Пока нет завершённых попыток. После прохождения результат появится здесь.</p>
+      <p v-else-if="!attempts.length && !historyError" class="text-3 muted">
+        Пока нет завершённых попыток. После прохождения результат появится здесь.
+      </p>
       <ul class="quiz-panel__attempts">
         <li v-for="attempt in attempts" :key="attempt.id">
           <button
             class="quiz-panel__attempt text-3"
-            :class="{ 'quiz-panel__attempt--active': viewingAttempt?.id === attempt.id || result?.attempt_id === attempt.id }"
+            :class="{
+              'quiz-panel__attempt--active':
+                viewingAttempt?.id === attempt.id || result?.attempt_id === attempt.id,
+            }"
             :disabled="loading || submitting || historyOpening"
             @click="openAttempt(attempt)"
           >
             <span>{{ formatAttemptDate(attempt.created_at) }}</span>
-            <strong>{{ Math.round(attempt.score * 100) }}% · {{ attempt.correct }} из {{ attempt.total }}<template v-if="attempt.duration_ms != null"> · {{ formatTrainingTime(attempt.duration_ms) }}</template></strong>
+            <strong
+              >{{ Math.round(attempt.score * 100) }}% · {{ attempt.correct }} из {{ attempt.total
+              }}<template v-if="attempt.duration_ms != null">
+                · {{ formatTrainingTime(attempt.duration_ms) }}</template
+              ></strong
+            >
             <span>Посмотреть ответы</span>
           </button>
         </li>
       </ul>
-      <BaseButton v-if="attempts.length < attemptsTotal" variant="transparent" :loading="historyLoading" @click="loadHistory()">Показать ещё</BaseButton>
+      <BaseButton
+        v-if="attempts.length < attemptsTotal"
+        variant="transparent"
+        :loading="historyLoading"
+        @click="loadHistory()"
+        >Показать ещё</BaseButton
+      >
     </section>
   </section>
 </template>
 
 <style scoped>
-.quiz-panel__navigation, .quiz-panel__navigation-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 16px; }
-.quiz-panel__navigation { justify-content: space-between; }
+.quiz-panel__navigation,
+.quiz-panel__navigation-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 16px;
+}
+.quiz-panel__navigation {
+  justify-content: space-between;
+}
 
-.quiz-panel__history { border-top: 1px solid var(--color-panel-border); padding-top: 24px; display: flex; flex-direction: column; gap: 16px; }
-.quiz-panel__attempts { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
-.quiz-panel__attempt { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; width: 100%; padding: 16px; text-align: left; border-radius: var(--radius-card); border: 1px solid var(--color-panel-border); background: var(--color-background); color: var(--color-text-primary); }
-.quiz-panel__attempt--active { border-color: var(--color-yellow); }
-.quiz-panel__attempt:disabled { opacity: .65; }
+.quiz-panel__history {
+  border-top: 1px solid var(--color-panel-border);
+  padding-top: 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.quiz-panel__attempts {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.quiz-panel__attempt {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  width: 100%;
+  padding: 16px;
+  text-align: left;
+  border-radius: var(--radius-card);
+  border: 1px solid var(--color-panel-border);
+  background: var(--color-background);
+  color: var(--color-text-primary);
+}
+.quiz-panel__attempt--active {
+  border-color: var(--color-yellow);
+}
+.quiz-panel__attempt:disabled {
+  opacity: 0.65;
+}
 
 .quiz-panel {
   display: flex;
@@ -640,10 +834,86 @@ onBeforeUnmount(() => { cancelTraining(); stop(); clearInterval(trainingClock); 
 .quiz-panel__score > svg {
   flex-shrink: 0;
 }
-.quiz-panel__score--low { --score-color: var(--color-danger); }
-.quiz-panel__score--medium { --score-color: var(--color-yellow); }
-.quiz-panel__score--high { --score-color: var(--color-success); }
+.quiz-panel__score--low {
+  --score-color: var(--color-danger);
+}
+.quiz-panel__score--medium {
+  --score-color: var(--color-yellow);
+}
+.quiz-panel__score--high {
+  --score-color: var(--color-success);
+}
 @media (max-width: 768px) {
+  .quiz-panel.quiz-panel--mobile-compact {
+    gap: 16px;
+    padding: 12px 10px;
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+  .quiz-panel--mobile-compact > * {
+    min-width: 0;
+  }
+  .quiz-panel--mobile-compact .quiz-panel__heading {
+    gap: 8px;
+    flex: 1;
+  }
+  .quiz-panel--mobile-compact .quiz-panel__heading svg {
+    width: 28px;
+    height: 28px;
+    flex-shrink: 0;
+  }
+  .quiz-panel--mobile-compact .empty-state {
+    padding: 16px 0;
+    gap: 12px;
+  }
+  .quiz-panel--mobile-compact .notice {
+    padding: 10px;
+  }
+  .quiz-panel--mobile-compact .quiz-panel__options {
+    min-width: 0;
+    gap: 8px;
+  }
+  .quiz-panel--mobile-compact .quiz-panel__option {
+    min-height: 44px;
+    padding: 10px;
+    gap: 8px;
+    font-size: 14px;
+  }
+  .quiz-panel--mobile-compact .quiz-panel__numbers {
+    gap: 6px;
+  }
+  .quiz-panel--mobile-compact .quiz-panel__navigation {
+    align-items: stretch;
+    gap: 8px;
+  }
+  .quiz-panel--mobile-compact .quiz-panel__navigation-actions {
+    flex: 1 1 100%;
+    display: grid;
+    gap: 8px;
+  }
+  .quiz-panel--mobile-compact :deep(.base-button) {
+    min-width: 0;
+    min-height: 44px;
+    padding: 8px 12px;
+    gap: 8px;
+    font-size: 13px;
+  }
+  .quiz-panel--mobile-compact .quiz-panel__score {
+    padding: 12px;
+    gap: 12px;
+  }
+  .quiz-panel--mobile-compact .quiz-panel__score > div {
+    min-width: 0;
+  }
+  .quiz-panel--mobile-compact .quiz-panel__history {
+    padding-top: 16px;
+    gap: 12px;
+  }
+  .quiz-panel--mobile-compact .quiz-panel__attempt {
+    padding: 10px;
+    gap: 8px;
+  }
+
   .quiz-panel {
     padding: 20px 16px;
     min-height: 0;

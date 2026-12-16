@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { Check } from 'lucide-vue-next'
 import { designAssets } from '@/shared/assets'
 defineProps<{ step: 1 | 2 | 3; compact?: boolean }>()
 const steps = ['Загрузка', 'Обработка', 'Результат']
@@ -12,13 +13,23 @@ const steps = ['Загрузка', 'Обработка', 'Результат']
     <li
       v-for="(label, index) in steps"
       :key="label"
+      :class="{ 'material-progress__step--complete': step > index + 1 }"
       :aria-current="step === index + 1 ? 'step' : undefined"
     >
       <span
         class="material-progress__number title-4"
         :class="{ 'material-progress__number--active': step === index + 1 }"
-        :style="step !== index + 1 ? { backgroundImage: `url(${designAssets.stepInactive})` } : undefined"
-        >{{ index + 1 }}</span
+        :style="
+          step !== index + 1 ? { backgroundImage: `url(${designAssets.stepInactive})` } : undefined
+        "
+      >
+        <Check
+          v-if="step > index + 1"
+          class="material-progress__check"
+          :size="18"
+          aria-hidden="true"
+        />
+        <span class="material-progress__digit">{{ index + 1 }}</span> </span
       ><span class="text-1" :class="{ accent: step === index + 1 }">{{ label }}</span
       ><img
         v-if="index < 2"
@@ -29,6 +40,9 @@ const steps = ['Загрузка', 'Обработка', 'Результат']
   </ol>
 </template>
 <style scoped>
+.material-progress__check {
+  display: none;
+}
 .material-progress {
   display: flex;
   align-items: center;
@@ -106,23 +120,61 @@ const steps = ['Загрузка', 'Обработка', 'Результат']
 }
 @media (max-width: 768px) {
   .material-progress {
-    gap: 12px;
-    justify-content: space-between;
-    flex-wrap: wrap;
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    width: 100%;
+    gap: 0;
+    margin: 4px 0;
   }
   .material-progress li {
-    gap: 8px;
+    position: relative;
+    flex-direction: column;
+    min-width: 0;
+    gap: 6px;
+    color: var(--color-text-secondary);
   }
-  .material-progress__number {
-    width: 48px;
-    height: 48px;
+  .material-progress li:not(:last-child)::after {
+    content: '';
+    position: absolute;
+    top: 16px;
+    left: calc(50% + 20px);
+    width: calc(100% - 40px);
+    height: 1px;
+    background: var(--color-panel-border);
   }
-  .material-progress--compact .material-progress__number {
-    width: 40px;
-    height: 40px;
+  .material-progress .material-progress__step--complete::after {
+    background: var(--color-yellow);
+  }
+  .material-progress .material-progress__number {
+    width: 32px;
+    height: 32px;
+    border: 1px solid var(--color-panel-border);
+    border-radius: 50%;
+    background-image: none !important;
+    background-color: var(--color-panel);
+    font-size: 14px;
+    line-height: 1;
+    box-shadow: none;
+  }
+  .material-progress .material-progress__number--active {
+    background-color: var(--color-yellow);
+    border-color: var(--color-yellow);
+    color: var(--color-panel);
+  }
+  .material-progress__step--complete .material-progress__number {
+    border-color: var(--color-yellow);
+    color: var(--color-yellow);
+  }
+  .material-progress__step--complete .material-progress__digit {
+    display: none;
+  }
+  .material-progress__check {
+    display: block;
   }
   .material-progress .text-1 {
-    font-size: var(--font-size-text-3);
+    font-size: 12px;
+    line-height: 16px;
+    white-space: nowrap;
   }
 }
 </style>

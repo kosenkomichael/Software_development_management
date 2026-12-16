@@ -55,7 +55,7 @@ const date = computed(() =>
 )
 const quizCount = computed(() => quiz.value?.questions.length)
 const quizGenerating = computed(
-  () => quizStatus.value?.status === 'processing' && (!!quizStatus.value.quiz_id)
+  () => quizStatus.value?.status === 'processing' && !!quizStatus.value.quiz_id
 )
 let controller = new AbortController()
 let timer: ReturnType<typeof setTimeout> | undefined
@@ -101,7 +101,7 @@ async function load() {
     if (notes.status === 'failed') error.value = 'Обработка конспекта завершилась ошибкой.'
     const inProgress =
       ['uploaded', 'processing'].includes(notes.status) ||
-      (test.status === 'processing' && (!!test.quiz_id))
+      (test.status === 'processing' && !!test.quiz_id)
     if (inProgress && Date.now() < deadline) timer = setTimeout(() => void load(), 4000)
     else if (inProgress)
       error.value = 'Обработка занимает больше времени. Обновите статус немного позже.'
@@ -158,16 +158,25 @@ onBeforeUnmount(() => {
         aria-hidden="true"
       />
       <div class="material-detail__identity">
-        <h1 class="title-4">{{ title }}</h1>
+        <h1 class="title-4" :title="title">{{ title }}</h1>
         <div class="material-detail__meta text-4 muted">
-          <span><FileText :size="17" />{{ material?.original_filename || 'Загрузка…' }}</span
+          <span :title="material?.original_filename"
+            ><FileText :size="17" />{{ material?.original_filename || 'Загрузка…' }}</span
           ><span><CalendarDays :size="17" />{{ date }}</span
           ><span v-if="material"><FileText :size="17" />{{ formatSize(material.size_bytes) }}</span>
         </div>
       </div>
-      <MaterialActions v-if="material" :material="material" @updated="material = $event; library.upsert($event)" @deleted="library.remove(material!.id); router.push('/materials')" />
+      <MaterialActions
+        v-if="material"
+        :material="material"
+        mobile-compact
+        @updated="((material = $event), library.upsert($event))"
+        @deleted="(library.remove(material!.id), router.push('/materials'))"
+      />
     </header>
-    <p v-if="material?.source_author" class="text-3 muted">Копия материала автора: {{ material.source_author }}</p>
+    <p v-if="material?.source_author" class="text-3 muted">
+      Копия материала автора: {{ material.source_author }}
+    </p>
     <nav class="material-detail__tabs" aria-label="Разделы материала">
       <button
         v-for="item in [
@@ -422,11 +431,42 @@ onBeforeUnmount(() => {
 }
 @media (max-width: 768px) {
   .material-detail__header {
-    gap: 16px;
+    gap: 8px;
+    padding: 0;
+    align-items: start;
+  }
+  .material-detail__identity {
+    gap: 6px;
+  }
+  .material-detail__identity h1 {
+    font-size: 16px;
+    line-height: 1.35;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+  .material-detail__meta {
+    gap: 6px 8px;
+    font-size: 12px;
+  }
+  .material-detail__meta span {
+    gap: 4px;
+  }
+  .material-detail__meta span:first-child {
+    flex-basis: 100%;
+    display: block;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+  .material-detail__meta svg {
+    width: 14px;
+    height: 14px;
   }
   .material-detail__thumbnail {
-    width: 72px;
-    height: 64px;
+    width: 56px;
+    height: 56px;
   }
   .material-detail__actions {
     flex-wrap: wrap;
